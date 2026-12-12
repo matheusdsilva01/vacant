@@ -239,6 +239,31 @@ func TestSessionLogsReadyAndResumedWithoutSecrets(t *testing.T) {
 	}
 }
 
+func TestSessionPassesEveryEventToItsEventHandler(t *testing.T) {
+	type seen struct {
+		eventType gateway.EventType
+		data      gateway.EventData
+	}
+	var got []seen
+	fake := &fakeGateway{}
+	var handler gateway.EventHandlerFunc
+	create := func(_ string, h gateway.EventHandlerFunc, _ ...gateway.ConfigOpt) gateway.Gateway {
+		handler = h
+		return fake
+	}
+	discord.NewSession(config.NewSecret(canary), slog.New(slog.DiscardHandler), create,
+		discord.WithEventHandler(func(eventType gateway.EventType, data gateway.EventData) {
+			got = append(got, seen{eventType, data})
+		}))
+
+	handler(fake, gateway.EventTypeReady, 1, gateway.EventReady{})
+	handler(fake, gateway.EventTypeInteractionCreate, 2, gateway.EventInteractionCreate{})
+
+	if len(got) != 2 || got[0].eventType != gateway.EventTypeReady || got[1].eventType != gateway.EventTypeInteractionCreate {
+		t.Fatalf("handler saw %v, want ready and the interaction", got)
+	}
+}
+
 func TestSessionNeverPrintsTheToken(t *testing.T) {
 	h := newHarness(t, &fakeGateway{})
 	for _, format := range []string{"%v", "%+v", "%#v", "%s"} {

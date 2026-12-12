@@ -27,11 +27,21 @@ type Session struct {
 	gateway   gateway.Gateway
 	token     config.Secret
 	log       *slog.Logger
+	onEvent   func(gateway.EventType, gateway.EventData)
 	closeOnce sync.Once
 }
 
-func NewSession(token config.Secret, log *slog.Logger, create gateway.CreateFunc) *Session {
+type SessionOption func(*Session)
+
+func WithEventHandler(handler func(gateway.EventType, gateway.EventData)) SessionOption {
+	return func(s *Session) { s.onEvent = handler }
+}
+
+func NewSession(token config.Secret, log *slog.Logger, create gateway.CreateFunc, opts ...SessionOption) *Session {
 	s := &Session{token: token, log: log}
+	for _, opt := range opts {
+		opt(s)
+	}
 	s.gateway = create(token.Reveal(), s.handle,
 		gateway.WithLogger(log),
 		gateway.WithAutoReconnect(true),
@@ -66,12 +76,15 @@ func (s *Session) Check(_ context.Context) error {
 	return fmt.Errorf("%w: gateway is %s", ErrNotReady, status)
 }
 
-func (s *Session) handle(_ gateway.Gateway, eventType gateway.EventType, _ int, _ gateway.EventData) {
+func (s *Session) handle(_ gateway.Gateway, eventType gateway.EventType, _ int, data gateway.EventData) {
 	switch eventType {
 	case gateway.EventTypeReady:
 		s.log.Info("discord session ready")
 	case gateway.EventTypeResumed:
 		s.log.Info("discord session resumed")
+	}
+	if s.onEvent != nil {
+		s.onEvent(eventType, data)
 	}
 }
 

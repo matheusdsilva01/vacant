@@ -44,6 +44,8 @@ func (d *discordRecorder) failCallbacks() { d.fail("callback") }
 
 func (d *discordRecorder) failEdits() { d.fail("edit") }
 
+func (d *discordRecorder) failPuts() { d.fail("put") }
+
 func (d *discordRecorder) fail(kind string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -65,6 +67,9 @@ func (d *discordRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case d.failing["callback"] && r.Method == http.MethodPost:
+		w.WriteHeader(http.StatusInternalServerError)
+		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "boom", "code": 0}))
+	case d.failing["put"] && r.Method == http.MethodPut:
 		w.WriteHeader(http.StatusInternalServerError)
 		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "boom", "code": 0}))
 	case d.failing["edit"] && r.Method == http.MethodPatch:

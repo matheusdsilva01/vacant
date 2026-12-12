@@ -1,0 +1,127 @@
+package discord
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/disgoorg/disgo/gateway"
+	"github.com/disgoorg/disgo/rest"
+	"github.com/disgoorg/snowflake/v2"
+
+	"vacant/internal/adapters/config"
+	"vacant/internal/app"
+)
+
+const (
+	publishAttempts = 3
+	publishBackoff  = time.Second
+)
+
+type botSettings struct {
+	restOpts []rest.ClientConfigOpt
+	create   gateway.CreateFunc
+}
+
+type BotOption func(*botSettings)
+
+func WithRESTURL(url string) BotOption {
+	return func(s *botSettings) { s.restOpts = append(s.restOpts, rest.WithURL(url)) }
+}
+
+func WithGateway(create gateway.CreateFunc) BotOption {
+	return func(s *botSettings) { s.create = create }
+}
+
+func NewREST(token string, opts ...rest.ClientConfigOpt) rest.Rest {
+	limited := append([]rest.ClientConfigOpt{rest.WithRateLimiterConfigOpts(rest.WithMaxRetries(0))}, opts...)
+	return rest.New(rest.NewClient(token, limited...))
+}
+
+type Bot struct {
+	session   *Session
+	commands  *Commands
+	publisher *ForumPublisher
+	log       *slog.Logger
+	runCtx    context.Context
+	inflight  sync.WaitGroup
+}
+
+func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...BotOption) (*Bot, error) {
+	settings := botSettings{create: gateway.New}
+	for _, opt := range opts {
+		opt(&settings)
+	}
+	client := NewREST(cfg.DiscordToken.Reveal(), settings.restOpts...)
+	forumID := snowflake.ID(cfg.ForumChannelID)
+	applicationID := snowflake.ID(cfg.ApplicationID)
+
+	tags, err := NewForumTags(forumID, client)
+	if err != nil {
+		return nil, fmt.Errorf("forum tags: %w", err)
+	}
+	names, err := app.NewTagNames(messages)
+	if err != nil {
+		return nil, fmt.Errorf("tag names: %w", err)
+	}
+	inspector, err := NewForumInspector(forumID, applicationID, client, client, client)
+	if err != nil {
+		return nil, fmt.Errorf("forum inspector: %w", err)
+	}
+	renderer, err := app.NewPostRenderer(messages)
+	if err != nil {
+		return nil, fmt.Errorf("post renderer: %w", err)
+	}
+	setup := NewSetupCommand(app.NewSetupForum(inspector, app.NewSyncTags(tags, names)))
+	preview := NewPreviewCommand(app.NewPreviewPost(renderer))
+	commands, err := NewCommands(applicationID, snowflake.ID(cfg.MaintainerRoleID), messages, client, client, setup, preview)
+	if err != nil {
+		return nil, fmt.Errorf("commands: %w", err)
+	}
+	publisher, err := NewForumPublisher(forumID, client, client,
+		RetryPolicy{MaxAttempts: publishAttempts, Backoff: publishBackoff}, Sleep)
+	if err != nil {
+		return nil, fmt.Errorf("forum publisher: %w", err)
+	}
+	bot := &Bot{commands: commands, publisher: publisher, log: log}
+	bot.session = NewSession(cfg.DiscordToken, log, settings.create, WithEventHandler(bot.onEvent))
+	return bot, nil
+}
+
+func (b *Bot) Publisher() app.Publisher { return b.publisher }
+
+func (b *Bot) Start(ctx context.Context) error {
+	b.runCtx = ctx
+	if err := b.session.Connect(ctx); err != nil {
+		return err
+	}
+	if err := b.commands.Register(ctx); err != nil {
+		return fmt.Errorf("register the commands: %w", err)
+	}
+	b.log.InfoContext(ctx, "discord commands registered")
+	return nil
+}
+
+func (b *Bot) Close(ctx context.Context) {
+	b.session.Close(ctx)
+	b.inflight.Wait()
+}
+
+func (b *Bot) onEvent(eventType gateway.EventType, data gateway.EventData) {
+	if eventType != gateway.EventTypeInteractionCreate {
+		return
+	}
+	call, ok := CallFromEvent(data)
+	if !ok {
+		return
+	}
+	b.inflight.Add(1)
+	go func() {
+		defer b.inflight.Done()
+		if err := b.commands.Handle(b.runCtx, call); err != nil {
+			b.log.ErrorContext(b.runCtx, "command failed", "command", call.Subcommand, "error", err)
+		}
+	}()
+}
