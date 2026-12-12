@@ -224,12 +224,13 @@ Stored per job, and nothing else of the posting:
 A request to stop is any of: a `Disallow` for the bot in robots.txt, a
 change of the terms that forbids the use, a message from the owner, three
 consecutive runs of a source with `401` or `403` on an allowed path (section
-6), a `429` that does not end or a legal notice.
+6), a `429` that does not end or a legal notice. The criterion for "does
+not end" is defined by ADR-015 (the scheduler) and by R-035, not here.
 
-1. No further request goes to the host. For the three runs with `401` or
-   `403` the bot has already paused the source by itself; for the other
-   cases a maintainer pauses it. Then a maintainer disables the source in
-   the configuration. The disabling is a commit, not a promise.
+1. No further request goes to the host. For three consecutive runs with
+   `401` or `403` the bot has already paused the source by itself. In every
+   case a maintainer then disables the source in the configuration, and the
+   disabling is a commit, not a promise.
 2. A maintainer is told in the repository (an issue) and decides the rest:
    whether to delete the data already stored from that source and whether
    to answer the owner. Deleting stored data on request is the default.
@@ -317,7 +318,8 @@ person who asks about the same source (R-012).
   source with evidence in the source ADR; the politeness limits change only
   by a new ADR if real sources show they do not fit. The handling of
   429, 401 and 403 on robots.txt is stricter than RFC 9309, and a site
-  that answers so by mistake stays blocked until it answers well.
+  that answers so by mistake stays blocked until it answers well. Until
+  ADR-015 defines when a 429 does not end, a maintainer judges it.
 - **Spec.** `specs/005-collect-jobs/spec.md` lists ADR-007 as a planned
   decision and needs no change. This ADR proposes no edit to a protected
   file. The status is `proposed`: a maintainer sets it to `accepted`.
