@@ -56,7 +56,15 @@ release. Milestones: M1 and M5.
   at start. Secrets use a type that prints as redacted. The bot fails fast on
   missing required settings.
 - **Variables:** `DISCORD_TOKEN` is required and is a secret.
+  `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_MAINTAINER_ROLE_ID` and
+  `DISCORD_APPLICATION_ID` are required, are not secrets and each holds a
+  positive Discord id. `MESSAGE_LOCALE` is optional, defaults to `pt-BR` and
+  accepts `pt-BR` or `en` (R-018); changing it after the forum setup makes
+  the tag display names new tags (ADR-005), and the old tags stay as
+  extras because the sync never deletes a tag (R-008).
   `REQUIRE_SALARY` is optional and defaults to true (R-003).
+  A missing or invalid variable stops the start with an error that names
+  it.
 - **Acceptance:** Given a missing token, then the process exits non-zero with
   a message naming the variable and never printing a secret.
 
