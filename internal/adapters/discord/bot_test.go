@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -61,6 +63,9 @@ type botHarness struct {
 	gateway  *orderedGateway
 	handler  gateway.EventHandlerFunc
 	logs     *strings.Builder
+
+	serverURL string
+	started   chan struct{}
 }
 
 type orderedRecorder struct {
@@ -73,6 +78,22 @@ func (o orderedRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		o.order.add("register")
 	}
 	o.discordRecorder.ServeHTTP(w, r)
+}
+
+type startedHandler struct {
+	slog.Handler
+	started chan struct{}
+	once    *sync.Once
+}
+
+func (s startedHandler) Handle(ctx context.Context, record slog.Record) error {
+	if record.Message == "discord commands registered" {
+		s.once.Do(func() { close(s.started) })
+	}
+	if err := s.Handler.Handle(ctx, record); err != nil {
+		return fmt.Errorf("handle the record: %w", err)
+	}
+	return nil
 }
 
 func botConfig() config.Config {
@@ -93,8 +114,11 @@ func newBotHarness(t *testing.T, openErr error) *botHarness {
 		order:    order,
 		gateway:  &orderedGateway{order: order, openErr: openErr},
 		logs:     &strings.Builder{},
+
+		started: make(chan struct{}),
 	}
 	srv := testkit.NewServer(t, orderedRecorder{discordRecorder: h.recorder, order: order})
+	h.serverURL = srv.URL
 	messages, err := locale.Load("en")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -260,6 +284,62 @@ func TestTheBotHoldsTheForumPublisher(t *testing.T) {
 
 	if h.bot.Publisher() == nil {
 		t.Fatal("the bot has no publisher")
+	}
+}
+
+func serveFor(ctx context.Context, t *testing.T, h *botHarness) error {
+	t.Helper()
+	messages, err := locale.Load("en")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	log := slog.New(startedHandler{Handler: slog.NewTextHandler(io.Discard, nil), started: h.started, once: &sync.Once{}})
+	err = discord.Serve(ctx, botConfig(), messages, log,
+		discord.WithRESTURL(h.serverURL), discord.WithGateway(func(_ string, handler gateway.EventHandlerFunc, _ ...gateway.ConfigOpt) gateway.Gateway {
+			h.handler = handler
+			return h.gateway
+		}))
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
+	return nil
+}
+
+func TestServeStartsTheBotAndClosesItWhenTheContextEnds(t *testing.T) {
+	h := newBotHarness(t, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+
+	go func() { done <- serveFor(ctx, t, h) }()
+	<-h.started
+	cancel()
+
+	if err := <-done; err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	if h.gateway.closed.Load() != 1 {
+		t.Fatalf("gateway closed %d times, want 1", h.gateway.closed.Load())
+	}
+}
+
+func TestServeReturnsTheStartFailureAndClosesTheSession(t *testing.T) {
+	h := newBotHarness(t, errBoom)
+
+	err := serveFor(t.Context(), t, h)
+
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Serve error = %v, want the connect failure", err)
+	}
+	if h.gateway.closed.Load() != 1 {
+		t.Fatalf("gateway closed %d times, want 1", h.gateway.closed.Load())
+	}
+}
+
+func TestServeRefusesABundleWithAMissingMessage(t *testing.T) {
+	err := discord.Serve(t.Context(), botConfig(), app.Messages{}, slog.New(slog.DiscardHandler))
+
+	if !errors.Is(err, app.ErrMissingMessage) {
+		t.Fatalf("Serve error = %v, want ErrMissingMessage", err)
 	}
 }
 

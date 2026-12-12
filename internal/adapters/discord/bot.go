@@ -18,6 +18,7 @@ import (
 const (
 	publishAttempts = 3
 	publishBackoff  = time.Second
+	shutdownTimeout = 10 * time.Second
 )
 
 type botSettings struct {
@@ -88,6 +89,23 @@ func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...
 	bot := &Bot{commands: commands, publisher: publisher, log: log}
 	bot.session = NewSession(cfg.DiscordToken, log, settings.create, WithEventHandler(bot.onEvent))
 	return bot, nil
+}
+
+func Serve(ctx context.Context, cfg config.Config, messages app.Messages, log *slog.Logger, opts ...BotOption) error {
+	bot, err := NewBot(cfg, messages, log, opts...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+		defer cancel()
+		bot.Close(closing)
+	}()
+	if err := bot.Start(ctx); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return nil
 }
 
 func (b *Bot) Publisher() app.Publisher { return b.publisher }
