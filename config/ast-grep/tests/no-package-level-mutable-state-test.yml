@@ -12,6 +12,9 @@ valid:
   - |
     var pattern = regexp.MustCompile("x")
   - |
+    //go:embed messages/*.yaml
+    var bundles embed.FS
+  - |
     func run() {
         var count int
         count++
@@ -19,6 +22,14 @@ valid:
   - |
     const limit = 10
 invalid:
+  - |
+    var limit int
+  - |
+    var names map[string]string
+  - |
+    var bundles embed.FS = load()
+  - |
+    var bundles []embed.FS
   - |
     var cache = map[string]int{}
   - |
