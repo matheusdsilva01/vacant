@@ -9,12 +9,22 @@ import (
 	"vacant/internal/testkit"
 )
 
-func setupCommandFor(inspector app.ForumInspector, forum app.TagForum) discord.Command {
-	return discord.NewSetupCommand(app.NewSetupForum(inspector, app.NewSyncTags(forum)))
+func syncTagsFor(t *testing.T, forum app.TagForum) *app.SyncTags {
+	t.Helper()
+	names, err := app.NewTagNames(testkit.TagMessages())
+	if err != nil {
+		t.Fatalf("NewTagNames: %v", err)
+	}
+	return app.NewSyncTags(forum, names)
+}
+
+func setupCommandFor(t *testing.T, inspector app.ForumInspector, forum app.TagForum) discord.Command {
+	t.Helper()
+	return discord.NewSetupCommand(app.NewSetupForum(inspector, syncTagsFor(t, forum)))
 }
 
 func TestSetupCommandIsNamedSetup(t *testing.T) {
-	command := setupCommandFor(testkit.NewFakeForumInspector(), testkit.NewFakeTagForum())
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), testkit.NewFakeTagForum())
 
 	if command.Name != "setup" || command.Handler == nil {
 		t.Fatalf("command = %+v, want setup with a handler", command)
@@ -23,7 +33,7 @@ func TestSetupCommandIsNamedSetup(t *testing.T) {
 
 func TestSetupCommandSummarizesTheTagsItCreatedInAFreshForum(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
-	command := setupCommandFor(testkit.NewFakeForumInspector(), forum)
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), forum)
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
@@ -43,7 +53,7 @@ func TestSetupCommandSummarizesTheTagsItCreatedInAFreshForum(t *testing.T) {
 
 func TestSetupCommandRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
-	command := setupCommandFor(testkit.NewFakeForumInspector(), forum)
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), forum)
 	first, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil || first.Values["created"] != "19" {
 		t.Fatalf("first Handler = %+v, %v; want 19 created", first, err)
@@ -62,7 +72,7 @@ func TestSetupCommandRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 
 func TestSetupCommandListsEveryMissingPermission(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
-	command := setupCommandFor(testkit.NewFakeForumInspector("ViewChannel", "ManageChannels"), forum)
+	command := setupCommandFor(t, testkit.NewFakeForumInspector("ViewChannel", "ManageChannels"), forum)
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
@@ -78,7 +88,7 @@ func TestSetupCommandListsEveryMissingPermission(t *testing.T) {
 }
 
 func TestSetupCommandReportsTheExtraTagsItKept(t *testing.T) {
-	command := setupCommandFor(testkit.NewFakeForumInspector(), testkit.NewFakeTagForum("legacy"))
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), testkit.NewFakeTagForum("legacy"))
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
@@ -94,8 +104,8 @@ func TestSetupCommandReportsTheExtraTagsItKept(t *testing.T) {
 }
 
 func TestSetupCommandNamesTheTagsToRemoveWhenTheForumIsFull(t *testing.T) {
-	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "backend")
-	command := setupCommandFor(testkit.NewFakeForumInspector(), forum)
+	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "T-backend")
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), forum)
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
@@ -113,7 +123,7 @@ func TestSetupCommandNamesTheTagsToRemoveWhenTheForumIsFull(t *testing.T) {
 func TestSetupCommandSaysWhenTheChannelIsNotAForum(t *testing.T) {
 	inspector := testkit.NewFakeForumInspector()
 	inspector.FailWith(discord.ErrNotAForum)
-	command := setupCommandFor(inspector, testkit.NewFakeTagForum())
+	command := setupCommandFor(t, inspector, testkit.NewFakeTagForum())
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
@@ -129,7 +139,7 @@ func TestSetupCommandReturnsAnyOtherFailure(t *testing.T) {
 	boom := errors.New("boom")
 	inspector := testkit.NewFakeForumInspector()
 	inspector.FailWith(boom)
-	command := setupCommandFor(inspector, testkit.NewFakeTagForum())
+	command := setupCommandFor(t, inspector, testkit.NewFakeTagForum())
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 

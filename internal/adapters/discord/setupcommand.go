@@ -45,7 +45,7 @@ func NewSetupCommand(setup *app.SetupForum) Command {
 			}
 			values := map[string]string{
 				"created": strconv.Itoa(len(report.Tags.Created)),
-				"total":   strconv.Itoa(len(app.WantedTags())),
+				"total":   strconv.Itoa(report.Tags.Wanted),
 			}
 			if len(report.Tags.Extra) > 0 {
 				values["extra"] = strings.Join(report.Tags.Extra, listSeparator)

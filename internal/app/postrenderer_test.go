@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +23,12 @@ const (
 func units(s string) int { return len(utf16.Encode([]rune(s))) }
 
 func englishMessages() app.Messages {
+	messages := postMessages()
+	maps.Copy(messages, testkit.TagMessages())
+	return messages
+}
+
+func postMessages() app.Messages {
 	return app.Messages{
 		app.MessageCompany:         "Company",
 		app.MessageLevel:           "Level",
@@ -313,7 +320,11 @@ func TestPostRendererGivesAtMostFourTags(t *testing.T) {
 		t.Run(g.name, func(t *testing.T) {
 			job := jobWith(t, func(c *domain.JobCandidate) { g.mutate(t, c) })
 			post := render(t, renderer, job, g.evaluation)
-			want := []string{string(job.Area()), string(job.WorkModel()), string(job.ContractType())}
+			want := []string{
+				testkit.TagName(string(job.Area())),
+				testkit.TagName(string(job.WorkModel())),
+				testkit.TagName(string(job.ContractType())),
+			}
 			if !slices.Equal(post.Tags, want) {
 				t.Fatalf("tags = %v, want %v", post.Tags, want)
 			}

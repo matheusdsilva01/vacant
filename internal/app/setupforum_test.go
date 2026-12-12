@@ -13,7 +13,7 @@ func TestSetupForumCreatesTheTagsInAFreshForum(t *testing.T) {
 	inspector := testkit.NewFakeForumInspector()
 	forum := testkit.NewFakeTagForum()
 
-	report, err := app.NewSetupForum(inspector, app.NewSyncTags(forum)).Run(t.Context())
+	report, err := app.NewSetupForum(inspector, syncTagsFor(t, forum)).Run(t.Context())
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestSetupForumCreatesTheTagsInAFreshForum(t *testing.T) {
 
 func TestSetupForumRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
-	setup := app.NewSetupForum(testkit.NewFakeForumInspector(), app.NewSyncTags(forum))
+	setup := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum))
 	first, err := setup.Run(t.Context())
 	if err != nil || len(first.Tags.Created) != 19 {
 		t.Fatalf("first Run = %+v, %v; want 19 tags created", first, err)
@@ -51,7 +51,7 @@ func TestSetupForumListsEveryMissingPermissionAndChangesNothing(t *testing.T) {
 	inspector := testkit.NewFakeForumInspector("ManageChannels", "ViewChannel")
 	forum := testkit.NewFakeTagForum()
 
-	report, err := app.NewSetupForum(inspector, app.NewSyncTags(forum)).Run(t.Context())
+	report, err := app.NewSetupForum(inspector, syncTagsFor(t, forum)).Run(t.Context())
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestSetupForumListsEveryMissingPermissionAndChangesNothing(t *testing.T) {
 func TestSetupForumKeepsAndReportsTheExtraTags(t *testing.T) {
 	forum := testkit.NewFakeTagForum("legacy")
 
-	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), app.NewSyncTags(forum)).Run(t.Context())
+	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum)).Run(t.Context())
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestSetupForumReportsAnInspectionFailure(t *testing.T) {
 	inspector.FailWith(boom)
 	forum := testkit.NewFakeTagForum()
 
-	report, err := app.NewSetupForum(inspector, app.NewSyncTags(forum)).Run(t.Context())
+	report, err := app.NewSetupForum(inspector, syncTagsFor(t, forum)).Run(t.Context())
 
 	if !errors.Is(err, boom) || len(report.Missing) != 0 {
 		t.Fatalf("Run = %+v, %v; want the inspection failure", report, err)
@@ -94,9 +94,9 @@ func TestSetupForumReportsAnInspectionFailure(t *testing.T) {
 }
 
 func TestSetupForumPassesOnTheTagSyncFailure(t *testing.T) {
-	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "backend")
+	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "T-backend")
 
-	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), app.NewSyncTags(forum)).Run(t.Context())
+	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum)).Run(t.Context())
 
 	var tooMany *app.TooManyTagsError
 	if !errors.As(err, &tooMany) || len(report.Tags.Created) != 0 {

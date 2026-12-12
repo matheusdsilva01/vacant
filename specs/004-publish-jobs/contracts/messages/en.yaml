@@ -10,6 +10,25 @@ post.field.source_date: Source and date
 post.field.apply_link: Apply link
 post.field.summary: Summary
 post.warning.language: "Warning: the job also names languages outside the community policy: {languages}"
+post.tag.area.backend: Backend
+post.tag.area.frontend: Frontend
+post.tag.area.fullstack: Fullstack
+post.tag.area.gamedev: Game dev
+post.tag.area.mobile: Mobile
+post.tag.area.devops: DevOps
+post.tag.area.cloud: Cloud
+post.tag.area.infra-sre: Infra / SRE
+post.tag.area.security: Security
+post.tag.area.qa: QA
+post.tag.area.low-level: Low-level
+post.tag.area.crypto-web3: Crypto / Web3
+post.tag.area.architect: Architect
+post.tag.area.software-engineer: Software engineer
+post.tag.work_model.remote: Remote
+post.tag.work_model.hybrid: Hybrid
+post.tag.work_model.onsite: On-site
+post.tag.contract.CLT: CLT
+post.tag.contract.PJ: PJ
 command.root.description: Administer Vacant
 command.refused: Only the maintainer role can use this command.
 command.unknown: This command does not exist.

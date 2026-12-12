@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
@@ -366,6 +367,79 @@ func TestMessageBundlesCoverThePostTemplate(t *testing.T) {
 		} else if reflect.ValueOf(renderer).IsZero() {
 			t.Errorf("%s bundle built an empty PostRenderer", locale)
 		}
+	}
+}
+
+const maxTagNameUnits = 20
+
+func tagNameProblems(locale string, bundle map[string]string) []string {
+	var problems []string
+	for _, key := range app.TagMessageKeys() {
+		name, ok := bundle[key]
+		if !ok {
+			problems = append(problems, fmt.Sprintf("%s lacks the tag key %q", locale, key))
+			continue
+		}
+		if n := len(utf16.Encode([]rune(name))); n > maxTagNameUnits {
+			problems = append(problems, fmt.Sprintf(
+				"%s: %q is %q with %d UTF-16 code units, limit %d", locale, key, name, n, maxTagNameUnits))
+		}
+	}
+	return problems
+}
+
+func TestMessageBundlesHaveAShortDisplayNameForEveryTag(t *testing.T) {
+	for _, locale := range []string{"pt-BR", "en"} {
+		for _, problem := range tagNameProblems(locale, loadBundle(t, locale)) {
+			t.Error(problem)
+		}
+	}
+}
+
+func completeTagBundle() map[string]string {
+	bundle := map[string]string{}
+	for _, key := range app.TagMessageKeys() {
+		bundle[key] = "name"
+	}
+	return bundle
+}
+
+func TestTagNameCheckAcceptsTwentyUnitsAndNamesTheKeyAndLocaleAboveThat(t *testing.T) {
+	emoji := string(rune(0x1F600))
+	cases := map[string]struct {
+		name    string
+		problem bool
+	}{
+		"twenty ASCII letters":          {strings.Repeat("x", 20), false},
+		"twenty-one ASCII letters":      {strings.Repeat("x", 21), true},
+		"nineteen letters and an emoji": {strings.Repeat("x", 19) + emoji, true},
+		"eighteen letters and an emoji": {strings.Repeat("x", 18) + emoji, false},
+	}
+	for label, tc := range cases {
+		t.Run(label, func(t *testing.T) {
+			bundle := completeTagBundle()
+			bundle["post.tag.contract.PJ"] = tc.name
+			problems := tagNameProblems("pt-BR", bundle)
+			if !tc.problem {
+				if len(problems) != 0 {
+					t.Fatalf("problems = %v, want none", problems)
+				}
+				return
+			}
+			if len(problems) != 1 ||
+				!strings.Contains(problems[0], "pt-BR") || !strings.Contains(problems[0], "post.tag.contract.PJ") {
+				t.Fatalf("problems = %v, want one naming pt-BR and post.tag.contract.PJ", problems)
+			}
+		})
+	}
+}
+
+func TestTagNameCheckNamesAMissingKey(t *testing.T) {
+	bundle := completeTagBundle()
+	delete(bundle, "post.tag.area.qa")
+	problems := tagNameProblems("en", bundle)
+	if len(problems) != 1 || !strings.Contains(problems[0], "en") || !strings.Contains(problems[0], "post.tag.area.qa") {
+		t.Fatalf("problems = %v, want one naming en and post.tag.area.qa", problems)
 	}
 }
 
