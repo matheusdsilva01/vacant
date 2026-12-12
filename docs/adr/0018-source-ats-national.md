@@ -54,7 +54,7 @@ because its terms could not be read.
 | `solides.com.br` | 200 [S7] | Blocks query URLs; Crawl-delay 10 |
 | `vagas.solides.com.br` | 200 [S8] | Group `*` allows all |
 | `remotar.com.br` | 404 [S10] | 4xx means allowed |
-| `hire.com.br` | 200, other host [S12] | The answer is from `buscaluga.com.br` |
+| `hire.com.br` | 200, other host [S12] | Answer from `buscaluga.com.br` |
 
 The first gate passes for Gupy, Solides and Remotar. Solides asks for a
 crawl delay of 10 seconds on its marketing host; ADR-007 already sends one
