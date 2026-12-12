@@ -134,6 +134,9 @@ func (c *Commands) Handle(ctx context.Context, call Call) error {
 	if index < 0 {
 		return c.reply(ctx, call, MessageUnknown)
 	}
+	if err := c.deferResponse(ctx, call); err != nil {
+		return err
+	}
 	reply, err := c.commands[index].Handler(ctx, call)
 	if err != nil {
 		return c.failed(ctx, call, fmt.Errorf("command %s: %w", call.Subcommand, err))
@@ -141,7 +144,29 @@ func (c *Commands) Handle(ctx context.Context, call Call) error {
 	if c.messages[reply.Key] == "" {
 		return c.failed(ctx, call, fmt.Errorf("command %s: %w: %s", call.Subcommand, app.ErrMissingMessage, reply.Key))
 	}
-	return c.respond(ctx, call, fill(c.messages[reply.Key], reply.Values))
+	return c.replace(ctx, call, fill(c.messages[reply.Key], reply.Values))
+}
+
+func (c *Commands) deferResponse(ctx context.Context, call Call) error {
+	response := discord.InteractionResponse{
+		Type: discord.InteractionResponseTypeDeferredCreateMessage,
+		Data: discord.MessageCreate{Flags: discord.MessageFlagEphemeral},
+	}
+	if err := c.responder.CreateInteractionResponse(call.InteractionID, call.Token, response, rest.WithCtx(ctx)); err != nil {
+		return fmt.Errorf("defer interaction %s: %w", call.InteractionID, err)
+	}
+	return nil
+}
+
+func (c *Commands) replace(ctx context.Context, call Call, text string) error {
+	message, err := c.responder.UpdateInteractionResponse(c.applicationID, call.Token, discord.MessageUpdate{Content: &text}, rest.WithCtx(ctx))
+	if err != nil {
+		return fmt.Errorf("replace the response to interaction %s: %w", call.InteractionID, err)
+	}
+	if message == nil {
+		return fmt.Errorf("replace the response to interaction %s: discord returned no message", call.InteractionID)
+	}
+	return nil
 }
 
 func fill(text string, values map[string]string) string {
@@ -153,7 +178,7 @@ func fill(text string, values map[string]string) string {
 }
 
 func (c *Commands) failed(ctx context.Context, call Call, cause error) error {
-	if err := c.reply(ctx, call, MessageFailed); err != nil {
+	if err := c.replace(ctx, call, c.messages[MessageFailed]); err != nil {
 		return errors.Join(cause, err)
 	}
 	return cause
