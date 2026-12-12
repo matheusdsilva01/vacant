@@ -1,0 +1,43 @@
+post.field.company: Company
+post.field.level: Level
+post.field.area: Area
+post.field.contract: Contract
+post.field.work_model: Work model
+post.field.salary: Salary
+post.field.country_language: Country and language
+post.field.stack: Stack
+post.field.source_date: Source and date
+post.field.apply_link: Apply link
+post.field.summary: Summary
+post.warning.language: "Warning: the job also names languages outside the community policy: {languages}"
+post.tag.area.backend: Backend
+post.tag.area.frontend: Frontend
+post.tag.area.fullstack: Fullstack
+post.tag.area.gamedev: Game dev
+post.tag.area.mobile: Mobile
+post.tag.area.devops: DevOps
+post.tag.area.cloud: Cloud
+post.tag.area.infra-sre: Infra / SRE
+post.tag.area.security: Security
+post.tag.area.qa: QA
+post.tag.area.low-level: Low-level
+post.tag.area.crypto-web3: Crypto / Web3
+post.tag.area.architect: Architect
+post.tag.area.software-engineer: Software engineer
+post.tag.work_model.remote: Remote
+post.tag.work_model.hybrid: Hybrid
+post.tag.work_model.onsite: On-site
+post.tag.contract.CLT: CLT
+post.tag.contract.PJ: PJ
+command.root.description: Administer Vacant
+command.refused: Only the maintainer role can use this command.
+command.unknown: This command does not exist.
+command.failed: The command failed. Try again later.
+command.setup.description: Create the forum tags and check the bot permissions
+command.setup.done: "Forum ready: {created} tags created, {total} in place."
+command.setup.done_extra: "Forum ready: {created} tags created. These extra tags were kept and not managed: {extra}."
+command.setup.missing: "The bot is missing these permissions in the forum: {permissions}. Nothing was changed."
+command.setup.too_many: "The forum would pass 20 tags. Nothing was changed. Remove these tags by hand and run the command again: {extra}."
+command.setup.not_forum: The configured channel is not a forum. Nothing was changed.
+command.preview.description: Preview a sample post without publishing it
+command.preview.done: "Preview of a sample job. Nothing was stored or published.\n\n**{title}**\nTags: {tags}\n\n{body}"

@@ -15,4 +15,4 @@ rule:
     inside:
       kind: source_file
   not:
-    regex: '^(_\s|\w+\s*=\s*(errors\.New|regexp\.MustCompile)\()'
+    regex: '^(_\s|\w+\s*=\s*(errors\.New|regexp\.MustCompile)\(|\w+\s+embed\.FS$)'

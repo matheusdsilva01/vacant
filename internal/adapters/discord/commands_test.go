@@ -36,6 +36,23 @@ type discordRecorder struct {
 	mu        sync.Mutex
 	registers []map[string]any
 	callbacks []map[string]any
+	edits     []map[string]any
+	failing   map[string]bool
+}
+
+func (d *discordRecorder) failCallbacks() { d.fail("callback") }
+
+func (d *discordRecorder) failEdits() { d.fail("edit") }
+
+func (d *discordRecorder) failPuts() { d.fail("put") }
+
+func (d *discordRecorder) fail(kind string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.failing == nil {
+		d.failing = map[string]bool{}
+	}
+	d.failing[kind] = true
 }
 
 func (d *discordRecorder) check(err error) {
@@ -49,6 +66,15 @@ func (d *discordRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer d.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	switch {
+	case d.failing["callback"] && r.Method == http.MethodPost:
+		w.WriteHeader(http.StatusInternalServerError)
+		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "boom", "code": 0}))
+	case d.failing["put"] && r.Method == http.MethodPut:
+		w.WriteHeader(http.StatusInternalServerError)
+		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "boom", "code": 0}))
+	case d.failing["edit"] && r.Method == http.MethodPatch:
+		w.WriteHeader(http.StatusInternalServerError)
+		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "boom", "code": 0}))
 	case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, fmt.Sprintf("/applications/%d/commands", applicationID)):
 		var body []map[string]any
 		d.check(json.NewDecoder(r.Body).Decode(&body))
@@ -62,6 +88,11 @@ func (d *discordRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.check(json.NewDecoder(r.Body).Decode(&body))
 		d.callbacks = append(d.callbacks, body)
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, fmt.Sprintf("/webhooks/%d/%s/messages/@original", applicationID, interactionTok)):
+		var body map[string]any
+		d.check(json.NewDecoder(r.Body).Decode(&body))
+		d.edits = append(d.edits, body)
+		d.check(json.NewEncoder(w).Encode(map[string]any{"id": "800", "channel_id": "2", "content": body["content"]}))
 	default:
 		w.WriteHeader(http.StatusNotFound)
 		d.check(json.NewEncoder(w).Encode(map[string]any{"message": "not found", "code": 0}))
@@ -80,19 +111,45 @@ func (d *discordRecorder) replies() []map[string]any {
 	return slices.Clone(d.callbacks)
 }
 
+func (d *discordRecorder) edited() []map[string]any {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.edits)
+}
+
+const (
+	callbackCreateMessage   = float64(4)
+	callbackDeferredMessage = float64(5)
+)
+
 func (d *discordRecorder) replyText(t *testing.T) string {
 	t.Helper()
-	replies := d.replies()
+	replies, edits := d.replies(), d.edited()
 	if len(replies) != 1 {
-		t.Fatalf("got %d replies, want exactly 1", len(replies))
+		t.Fatalf("got %d callbacks, want exactly 1", len(replies))
 	}
-	data, ok := replies[0]["data"].(map[string]any)
-	if !ok {
-		t.Fatalf("the reply has no data: %v", replies[0])
+	var message map[string]any
+	switch replies[0]["type"] {
+	case callbackCreateMessage:
+		if len(edits) != 0 {
+			t.Fatalf("a direct reply was also edited: %v", edits)
+		}
+		data, ok := replies[0]["data"].(map[string]any)
+		if !ok {
+			t.Fatalf("the reply has no data: %v", replies[0])
+		}
+		message = data
+	case callbackDeferredMessage:
+		if len(edits) != 1 {
+			t.Fatalf("got %d edits of the deferred reply, want exactly 1", len(edits))
+		}
+		message = edits[0]
+	default:
+		t.Fatalf("unexpected callback type: %v", replies[0]["type"])
 	}
-	text, ok := data["content"].(string)
+	text, ok := message["content"].(string)
 	if !ok {
-		t.Fatalf("the reply has no content: %v", data)
+		t.Fatalf("the reply has no content: %v", message)
 	}
 	return text
 }
@@ -294,6 +351,90 @@ func TestAHandlerKeyMissingFromTheBundleRepliesFailed(t *testing.T) {
 	}
 	if got := h.recorder.replyText(t); got != "The command failed." {
 		t.Fatalf("reply = %q, want the failure text", got)
+	}
+}
+
+func TestTheDeferredResponseIsSentBeforeTheHandlerFinishesAndTheResultReplacesIt(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	handlers := map[string]discord.Handler{
+		"setup": func(context.Context, discord.Call) (discord.Reply, error) {
+			close(started)
+			<-release
+			return discord.Reply{Key: "command.setup.done"}, nil
+		},
+	}
+	h := newCommandHarness(t, commandMessages(), handlers)
+	done := make(chan error, 1)
+
+	go func() { done <- h.commands.Handle(t.Context(), callBy("setup", maintainerRole)) }()
+	<-started
+
+	callbacks := h.recorder.replies()
+	if len(callbacks) != 1 || callbacks[0]["type"] != callbackDeferredMessage {
+		t.Fatalf("callbacks = %v, want one deferred response while the handler runs", callbacks)
+	}
+	if flags := callbacks[0]["data"].(map[string]any)["flags"]; flags != float64(64) {
+		t.Fatalf("deferred flags = %v, want ephemeral (64)", flags)
+	}
+	if edits := h.recorder.edited(); len(edits) != 0 {
+		t.Fatalf("edits = %v, want none before the handler finishes", edits)
+	}
+
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+	if got := h.recorder.replyText(t); got != "Tags are ready." {
+		t.Fatalf("result = %q, want the bundle text in place of the deferral", got)
+	}
+}
+
+func TestARefusalAndAnUnknownCommandReplyAtOnceWithoutDeferring(t *testing.T) {
+	for name, call := range map[string]discord.Call{
+		"refusal": callBy("setup", otherRole),
+		"unknown": callBy("nope", maintainerRole),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newCommandHarness(t, commandMessages(), nil)
+
+			if err := h.commands.Handle(t.Context(), call); err != nil {
+				t.Fatalf("Handle: %v", err)
+			}
+
+			callbacks := h.recorder.replies()
+			if len(callbacks) != 1 || callbacks[0]["type"] != callbackCreateMessage {
+				t.Fatalf("callbacks = %v, want one direct reply", callbacks)
+			}
+			if flags := callbacks[0]["data"].(map[string]any)["flags"]; flags != float64(64) {
+				t.Fatalf("flags = %v, want ephemeral (64)", flags)
+			}
+			if edits := h.recorder.edited(); len(edits) != 0 {
+				t.Fatalf("edits = %v, want none", edits)
+			}
+		})
+	}
+}
+
+func TestAFailedDeferralStopsTheCommandBeforeTheHandlerRuns(t *testing.T) {
+	h := newCommandHarness(t, commandMessages(), nil)
+	h.recorder.failCallbacks()
+
+	err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole))
+
+	if err == nil {
+		t.Fatal("Handle succeeded, want the deferral failure")
+	}
+	if len(h.ran) != 0 {
+		t.Fatalf("ran %v, want nothing", h.ran)
+	}
+}
+
+func TestAFailingEditOfTheDeferredResponseIsReturned(t *testing.T) {
+	h := newCommandHarness(t, commandMessages(), nil)
+	h.recorder.failEdits()
+
+	if err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole)); err == nil {
+		t.Fatal("Handle succeeded, want the edit failure")
 	}
 }
 

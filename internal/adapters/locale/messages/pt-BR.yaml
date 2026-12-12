@@ -1,0 +1,43 @@
+post.field.company: Empresa
+post.field.level: Nível
+post.field.area: Área
+post.field.contract: Contrato
+post.field.work_model: Modelo de trabalho
+post.field.salary: Salário
+post.field.country_language: País e idioma
+post.field.stack: Stack
+post.field.source_date: Fonte e data
+post.field.apply_link: Link para se candidatar
+post.field.summary: Resumo
+post.warning.language: "Atenção: a vaga também cita linguagens fora da política da comunidade: {languages}"
+post.tag.area.backend: Backend
+post.tag.area.frontend: Frontend
+post.tag.area.fullstack: Fullstack
+post.tag.area.gamedev: Games
+post.tag.area.mobile: Mobile
+post.tag.area.devops: DevOps
+post.tag.area.cloud: Cloud
+post.tag.area.infra-sre: Infra / SRE
+post.tag.area.security: Segurança
+post.tag.area.qa: QA
+post.tag.area.low-level: Baixo nível
+post.tag.area.crypto-web3: Cripto / Web3
+post.tag.area.architect: Arquitetura
+post.tag.area.software-engineer: Eng. de software
+post.tag.work_model.remote: Remoto
+post.tag.work_model.hybrid: Híbrido
+post.tag.work_model.onsite: Presencial
+post.tag.contract.CLT: CLT
+post.tag.contract.PJ: PJ
+command.root.description: Administrar o Vacant
+command.refused: Só quem tem o cargo de mantenedor pode usar este comando.
+command.unknown: Este comando não existe.
+command.failed: O comando falhou. Tente de novo mais tarde.
+command.setup.description: Criar as tags do fórum e conferir as permissões do bot
+command.setup.done: "Fórum pronto: {created} tags criadas, {total} no lugar."
+command.setup.done_extra: "Fórum pronto: {created} tags criadas. Estas tags extras foram mantidas e não são gerenciadas: {extra}."
+command.setup.missing: "O bot não tem estas permissões no fórum: {permissions}. Nada foi alterado."
+command.setup.too_many: "O fórum passaria de 20 tags. Nada foi alterado. Remova estas tags à mão e rode o comando de novo: {extra}."
+command.setup.not_forum: O canal configurado não é um fórum. Nada foi alterado.
+command.preview.description: Ver uma vaga de exemplo sem publicar
+command.preview.done: "Prévia de uma vaga de exemplo. Nada foi guardado nem publicado.\n\n**{title}**\nTags: {tags}\n\n{body}"

@@ -5,10 +5,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
 	"vacant/internal/adapters/config"
+	"vacant/internal/adapters/discord"
+	"vacant/internal/adapters/locale"
+	"vacant/internal/app"
 )
 
 func lookupFrom(m map[string]string) func(string) (string, bool) {
@@ -18,34 +22,128 @@ func lookupFrom(m map[string]string) func(string) (string, bool) {
 	}
 }
 
-func TestRunMissingVariable(t *testing.T) {
-	var out bytes.Buffer
-	code := run(context.Background(), nil, lookupFrom(nil), &out)
-	if code == 0 {
-		t.Fatal("code = 0, want non-zero")
+const token = "super-secret-token-value"
+
+func validEnv(extra map[string]string) map[string]string {
+	env := map[string]string{
+		"DISCORD_TOKEN":              token,
+		"DISCORD_FORUM_CHANNEL_ID":   "1000",
+		"DISCORD_MAINTAINER_ROLE_ID": "900",
+		"DISCORD_APPLICATION_ID":     "500",
 	}
-	if !strings.Contains(out.String(), "DISCORD_TOKEN") {
-		t.Errorf("output %q does not name DISCORD_TOKEN", out.String())
+	maps.Copy(env, extra)
+	return env
+}
+
+type serveCall struct {
+	calls    int
+	cfg      config.Config
+	messages app.Messages
+	err      error
+}
+
+func (s *serveCall) serve(_ context.Context, cfg config.Config, messages app.Messages, _ *slog.Logger, _ ...discord.BotOption) error {
+	s.calls++
+	s.cfg, s.messages = cfg, messages
+	return s.err
+}
+
+func TestRunMissingVariable(t *testing.T) {
+	for _, name := range []string{
+		"DISCORD_TOKEN", "DISCORD_FORUM_CHANNEL_ID", "DISCORD_MAINTAINER_ROLE_ID", "DISCORD_APPLICATION_ID",
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := validEnv(nil)
+			delete(env, name)
+			fake := &serveCall{}
+			var out bytes.Buffer
+
+			code := run(context.Background(), nil, lookupFrom(env), &out, fake.serve)
+
+			if code == 0 {
+				t.Fatal("code = 0, want non-zero")
+			}
+			if !strings.Contains(out.String(), name) {
+				t.Errorf("output %q does not name %s", out.String(), name)
+			}
+			if fake.calls != 0 {
+				t.Errorf("the Discord side started %d times, want 0", fake.calls)
+			}
+		})
 	}
 }
 
-func TestRunCancelledContext(t *testing.T) {
-	const token = "super-secret-token-value"
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+func TestRunInvalidDiscordKeysStopTheStartAndNameTheKey(t *testing.T) {
+	cases := map[string]map[string]string{
+		"DISCORD_FORUM_CHANNEL_ID":   {"DISCORD_FORUM_CHANNEL_ID": "forum"},
+		"DISCORD_MAINTAINER_ROLE_ID": {"DISCORD_MAINTAINER_ROLE_ID": "-4"},
+		"DISCORD_APPLICATION_ID":     {"DISCORD_APPLICATION_ID": "0"},
+		"MESSAGE_LOCALE":             {"MESSAGE_LOCALE": "fr"},
+	}
+	for name, extra := range cases {
+		t.Run(name, func(t *testing.T) {
+			fake := &serveCall{}
+			var out bytes.Buffer
+
+			code := run(context.Background(), nil, lookupFrom(validEnv(extra)), &out, fake.serve)
+
+			if code == 0 || !strings.Contains(out.String(), name) || fake.calls != 0 {
+				t.Fatalf("code = %d, calls = %d, output %q; want a failure naming %s", code, fake.calls, out.String(), name)
+			}
+		})
+	}
+}
+
+func TestRunStartsTheDiscordSideWithTheConfigAndTheChosenBundle(t *testing.T) {
+	for choice, bundle := range map[string]string{"": "pt-BR", "en": "en"} {
+		t.Run("locale "+choice, func(t *testing.T) {
+			fake := &serveCall{}
+			var out bytes.Buffer
+			env := validEnv(nil)
+			if choice != "" {
+				env["MESSAGE_LOCALE"] = choice
+			}
+			want, err := locale.Load(bundle)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			code := run(context.Background(), nil, lookupFrom(env), &out, fake.serve)
+
+			if code != 0 || fake.calls != 1 {
+				t.Fatalf("code = %d, calls = %d, output %q; want 0 and one start", code, fake.calls, out.String())
+			}
+			if fake.cfg.ForumChannelID != 1000 || fake.cfg.MaintainerRoleID != 900 || fake.cfg.ApplicationID != 500 {
+				t.Errorf("config = %+v, want the three ids", fake.cfg)
+			}
+			if !maps.Equal(fake.messages, want) {
+				t.Errorf("messages are not the %s bundle", bundle)
+			}
+			got := out.String()
+			for _, msg := range []string{"bot starting", "bot stopped"} {
+				if !strings.Contains(got, msg) {
+					t.Errorf("output %q lacks message %q", got, msg)
+				}
+			}
+			if strings.Contains(got, token) {
+				t.Errorf("output leaks the secret: %q", got)
+			}
+		})
+	}
+}
+
+func TestRunReportsAFailureOfTheDiscordSideWithoutTheSecret(t *testing.T) {
+	fake := &serveCall{err: errors.New("connect failed for " + token)}
 	var out bytes.Buffer
-	env := lookupFrom(map[string]string{"DISCORD_TOKEN": token})
-	if code := run(ctx, nil, env, &out); code != 0 {
-		t.Fatalf("code = %d, want 0; output %q", code, out.String())
+
+	code := run(context.Background(), nil, lookupFrom(validEnv(nil)), &out, fake.serve)
+
+	if code == 0 {
+		t.Fatal("code = 0, want non-zero")
 	}
 	got := out.String()
-	for _, msg := range []string{"bot starting", "bot stopped"} {
-		if !strings.Contains(got, msg) {
-			t.Errorf("output %q lacks message %q", got, msg)
-		}
-	}
-	if strings.Contains(got, token) {
-		t.Errorf("output leaks the secret: %q", got)
+	if !strings.Contains(got, "connect failed") || strings.Contains(got, token) {
+		t.Errorf("output %q must name the failure and hide the secret", got)
 	}
 }
 
@@ -77,11 +175,8 @@ func TestRunWithSignalsFailsFast(t *testing.T) {
 
 func TestRunInvalidVariable(t *testing.T) {
 	var out bytes.Buffer
-	env := lookupFrom(map[string]string{
-		"DISCORD_TOKEN":  "x",
-		"REQUIRE_SALARY": "maybe",
-	})
-	if code := run(context.Background(), nil, env, &out); code == 0 {
+	env := lookupFrom(validEnv(map[string]string{"REQUIRE_SALARY": "maybe"}))
+	if code := run(context.Background(), nil, env, &out, (&serveCall{}).serve); code == 0 {
 		t.Fatal("code = 0, want non-zero")
 	}
 }
