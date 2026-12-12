@@ -1,6 +1,6 @@
 # ADR-012: LinkedIn as a source
 
-Status: proposed
+Status: accepted
 Date: 2026-12-12
 
 ## Question
