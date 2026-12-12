@@ -64,7 +64,7 @@ accepts the ADR.
 
 | Host | Status | Effect under section 2 of ADR-007 |
 | --- | --- | --- |
-| `github.com` | 200 [S3] | Group `*` with 282 `Disallow` lines; none is `/` |
+| `github.com` | 200 [S3] | Group `*`: 282 `Disallow`, none is `/` |
 | `api.github.com` | 404 | Unavailable: all paths allowed |
 | `docs.github.com` | 200 | Group `*` with no rule: all paths allowed |
 
@@ -254,15 +254,21 @@ has several. The options:
 1. Record the country of the company when the post names it, and reject
    otherwise. Simple, and it rejects most worldwide posts.
 2. A per-repository default country in the configuration (for example `BR`
-   for the Portuguese repositories). Right for Brazilian repositories,
-   wrong for a global one.
+   for the Portuguese repositories). Right for a Brazilian form, wrong for
+   a global one, and wrong for the English form of `backend-br/vagas`,
+   whose posts say "Latin America": it would label them by guess.
 3. A spec change that defines a value for "worldwide" and a rule for "LATAM
    or a list of countries". Needed before any global source is built.
 4. Keep rejecting such posts. Safe, and it makes every global source nearly
    empty.
 
-Recommendation: option 2 for the two Portuguese repositories now, and
-option 3 before any global source gets its own adapter.
+Recommendation: no default country per repository. A Portuguese-form post
+gets its country from the location section (a state or a city implies BR),
+as the field table says. A post that names only a region (Latin America,
+worldwide) is rejected with `country-missing` until the maintainer decides
+option 3 or another rule. The English variant of the extractor is not built
+before that decision, and option 3 comes before any global source gets its
+own adapter.
 
 **Contract type (R-002).** The catalog has only CLT and PJ. An English post
 says full time, part time or contractor. The extractor can map a contractor
@@ -355,9 +361,9 @@ the label for a stated salary.
 ## Decision
 
 Build with limits, because the gates pass and two moderated repositories
-post about 14 jobs in four weeks in a fixed form, but only about one post in
-ten states a salary, so the adapter starts small and is limited to two
-repositories.
+post 14 new posts in four weeks in a fixed form, but only 2 of 30 posts (1
+in 15) are complete under R-003, so the adapter starts small and is limited
+to two repositories.
 
 The English search changes the list by nothing: no English repository is
 approved, because none is alive with postings that can be read (see the
@@ -415,9 +421,11 @@ The model, one sentence each:
     6 of ADR-007 (the run ends, no request until the time stated). Any other
     401 or 403 follows the three-run rule of section 6.
 11. **Extractor per repository.** Each approved repository has its own
-    extractor, because the forms differ. `backend-br/vagas` needs two
-    variants, the Portuguese form and the English form (about 1 post in 10
-    uses the English one), and `DevOps-Brasil/Vagas` needs one.
+    extractor, because the forms differ. `backend-br/vagas` has two
+    forms, the Portuguese one and the English one (3 posts in 30 use the
+    English one). Only the Portuguese variant is built now; the English
+    variant waits for the country decision of item 13. `DevOps-Brasil/Vagas`
+    needs one extractor.
 12. **Currencies.** The extractor reads any ISO 4217 currency from the
     salary section or the currency field, as R-003 allows. It does not
     filter by currency and does not convert: the maintainer's strong
@@ -425,8 +433,9 @@ The model, one sentence each:
 13. **Decisions for a maintainer.** These do not block the adapter for the
     Portuguese posts, and they decide what happens to English and global
     posts: the country of a worldwide or Latin America post (options in the
-    section above, with option 2 as the interim), the contract type of an
-    English post (the catalog has only CLT and PJ), and whether
+    section above; until it is decided, such posts are rejected with
+    `country-missing` and there is no default country), the contract type
+    of an English post (the catalog has only CLT and PJ), and whether
     Chinese-language posts are in scope for `rebase-network/who-is-hiring`.
 
 ## Consequences
@@ -434,11 +443,12 @@ The model, one sentence each:
 - **Easier.** Two moderated repositories, MIT-licensed, give structured posts
   at a cost of 2 requests per run, and nothing is stored beyond ADR-007
   section 7. Issue #81 (the GitHub adapter) can start from this model.
-- **Harder.** The yield is low: salary is mandatory and about one post in ten
-  states it. A maintainer may decide to relax `REQUIRE_SALARY` for these
-  sources or to approve a monthly period for CLT posts, but this ADR does not
-  change R-003. The extractors need one parser for the form of each
-  repository, and they break when a repository changes its form.
+- **Harder.** The yield is low: salary is mandatory and 2 of 30 posts (1 in
+  15) are complete under R-003. A maintainer may decide to relax
+  `REQUIRE_SALARY` for these sources or to approve a monthly period for CLT
+  posts, but this ADR does not change R-003. The extractors need one parser
+  for the form of each repository, and they break when a repository changes
+  its form.
 - **To watch.** The clause about job boards in the terms (confirm the
   reading); the count is one page of 30 issues on one date; the 5 second
   rate leaves a wide margin, but a shared IP address can exhaust the 60 per
@@ -446,7 +456,8 @@ The model, one sentence each:
   maintainer may later approve `frontendbr/vagas` if its template adds a
   salary field, or reconsider `rebase-network/who-is-hiring` if posts in
   Chinese are accepted. The one post in 30 that meets the English goal is
-  lost to `country-missing` until the country decision is taken.
+  not collected: its English variant is not built, and such a post would be
+  rejected with `country-missing`, until the country decision is taken.
 - **Spec.** `specs/005-collect-jobs/spec.md` lists GitHub as a candidate and
   needs no change. The configuration key for the token and the list of
   repositories need a spec change before code (ER-001): this ADR proposes it
