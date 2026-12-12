@@ -1,6 +1,6 @@
 # ADR-010: GitHub as a source
 
-Status: proposed
+Status: accepted
 Date: 2026-12-12
 
 ## Question
@@ -10,7 +10,9 @@ one source. The real sources are public community repositories where jobs
 are posted as issues, so the unit of a source is a repository and the
 decision is about a method plus a short list of approved repositories. This
 ADR follows the gates and the checklist of ADR-007 and satisfies R-012 of
-`specs/005-collect-jobs/spec.md`.
+`specs/005-collect-jobs/spec.md`. The maintainer confirmed the reading of
+the job-board clause of the GitHub terms: the bot does not sell personal
+data, and it drops the author and the contact data.
 
 The first version of this ADR looked only at Brazilian repositories in
 Portuguese, because the discovery search was "vagas in:name". That was a
@@ -57,8 +59,9 @@ condition is that the bot never stores or posts personal data of the author
 or of a contact (section 4 of the decision): a bot that kept names, e-mails
 or profile links of the people who post jobs would fall into the clause
 about job boards. The word "job boards" in the clause is aimed at the sale
-of personal information; a maintainer must confirm this reading when it
-accepts the ADR.
+of personal information. The maintainer confirmed this reading when it
+accepted the ADR: the bot does not sell personal data and drops the author
+and the contact data.
 
 ### Gate 1: robots.txt
 
@@ -95,8 +98,8 @@ is stored and linked, not requested. The disallowed paths of `github.com`
   `pull_request` key [S6].
 
 The gates pass: the terms allow the API for this use, the API hosts are not
-blocked, and the limits fit the plan below. No maintainer decision is
-blocking, except the confirmation of the clause reading above.
+blocked, and the limits fit the plan below. The reading of the clause
+above was confirmed by the maintainer, so nothing blocks the gates.
 
 ### Candidates in Portuguese (first round)
 
@@ -167,13 +170,12 @@ license) and are marked below.
   issue volume. Hiring teams open an issue per job and the maintainers lay
   out the list; the README says the jobs are published by the hiring side
   and that the community takes no responsibility for them [S11]. The posts
-  are in Chinese, for the Web3 and crypto industry and for China and Hong
-  Kong; 0 of 29 titles are in English. Pay is often in RMB or in USD. The
-  repository is CC0, but that license covers the repository, not a promise
-  about the text of each post. Deferred, not dropped: it is the only source
-  with a USD yield, but its language and audience are far from the stated
-  goal, so a maintainer must decide whether Chinese-language posts are in
-  scope at all (see the decisions below).
+  are written for the Web3 and crypto industry and for China and Hong
+  Kong. Pay is often in RMB or in USD. The repository is CC0, but that
+  license covers the repository, not a promise about the text of each post.
+  Deferred, not dropped, for relevance, not for language: no sampled title
+  names Brazil or LATAM, and 1 of 29 is complete under R-003. It is
+  reconsidered if its posts start to name Brazil or LATAM.
 - **matildaexp/remote-latam.** LATAM-focused by its name, but the newest
   open item is from 2024-07 and there is no license. Dropped as dead and
   with no stated terms.
@@ -194,7 +196,7 @@ license) and are marked below.
 Result, plainly: the English search found no repository worth an adapter.
 Among the public repositories where jobs are posted as issues, the English
 ones are either lists maintained by pull request or dead, and the one that
-is alive is in Chinese.
+is alive shows no sign of being open to Brazil.
 
 ### Yield of the best candidates
 
@@ -238,7 +240,8 @@ on 2026-12-12 for this count.
 
 ### Country, contract type and language policy
 
-These are decisions for the maintainer. This ADR edits no spec.
+The maintainer took the decisions below. The details belong to a spec issue:
+this ADR writes no new rule and edits no spec.
 
 **Country (R-004).** R-004 rejects a job whose country cannot be determined.
 In `rebase-network`, 19 of 29 titles are remote and 17 of those name no city
@@ -262,18 +265,20 @@ has several. The options:
 4. Keep rejecting such posts. Safe, and it makes every global source nearly
    empty.
 
-Recommendation: no default country per repository. A Portuguese-form post
-gets its country from the location section (a state or a city implies BR),
-as the field table says. A post that names only a region (Latin America,
-worldwide) is rejected with `country-missing` until the maintainer decides
-option 3 or another rule. The English variant of the extractor is not built
-before that decision, and option 3 comes before any global source gets its
-own adapter.
+Decision of the maintainer: option 3. `specs/003-job-model/spec.md` will be
+amended to accept a worldwide or regional scope (for example worldwide,
+LATAM, or a list of countries) for remote jobs, and a remote job that is
+not open to Brazil is rejected. There is no default country per repository.
+A Portuguese-form post gets its country from the location section (a state
+or a city implies BR), as the field table says. The English variant of the
+extractor waits for that spec change, and until then a post that names only
+a region is rejected with `country-missing`.
 
-**Contract type (R-002).** The catalog has only CLT and PJ. An English post
-says full time, part time or contractor. The extractor can map a contractor
-to PJ at best, and a full-time employee has no value. This also needs a
-maintainer decision before a global source is built.
+**Contract type (R-002).** The catalog has only CLT and PJ, and an English
+post says full time, part time or contractor. Decision of the maintainer:
+the contract type catalog will be made neutral, because CLT and PJ do not
+exist outside Brazil. CLT and PJ stay as the Brazilian cases, and the final
+list of values goes in the spec issue.
 
 **Language policy (R-005), by title words only.** Of the 29 sampled titles
 of `rebase-network`, 8 name a language: Go (4), C++ (2), Java (1) and
@@ -281,8 +286,8 @@ Node.js (1). The policy would reject at most 1 of 29: the Node.js backend
 post, if no other language and no Nest.js is named, because JavaScript is
 banned in the backend area. The other 7 pass, and 21 of 29 name no language
 and are not rejected by the policy. Posting language is a separate point:
-R-004 records any BCP 47 tag and the spec has no rule that limits it, so an
-English-only goal needs a rule that the maintainers have to write.
+R-004 records any BCP 47 tag, and the maintainer decided that there will be
+no restriction by posting language.
 
 ### Fields of the best candidates
 
@@ -349,8 +354,8 @@ the label for a stated salary.
 ## Options
 
 - **Build the adapter for all candidates.** Rejected: two candidates have no
-  salary field, one has no license, one is dead, and the only live English
-  search result is in Chinese.
+  salary field, one has no license, one is dead, and the only live result of
+  the English search shows no sign of being open to Brazil.
 - **Build with limits.** One adapter for the method, a fixed list of two
   approved repositories, open issues only, no search. Cost: a few requests a
   day. Gain: a small, steady flow of jobs from two moderated communities,
@@ -369,12 +374,17 @@ The English search changes the list by nothing: no English repository is
 approved, because none is alive with postings that can be read (see the
 second round above). The English and strong-currency jobs that exist come
 from the approved `backend-br/vagas`, which has an English form, and they
-are about one post in 30. The other kind of global source that should get its
-own ADR, not this one, is a public job-board API or feed that states its
-terms and carries jobs in English with a salary and a country (for example
-the public job feeds of remote-work boards or of applicant tracking
-systems). None was examined here; GitHub issues are the wrong place to
-look for English volume, and an ADR per feed is the route of R-012.
+are about one post in 30. GitHub issues are the wrong place to look for
+English volume. Three other kinds of global source each need their own ADR,
+not this one, by the route of R-012, and none was examined here:
+
+- public feeds or APIs of remote-job boards;
+- national applicant tracking systems (ATS);
+- international ATS.
+
+For an ATS the unit of a source is a company, not a repository: each
+company that publishes its jobs through one is a candidate to be approved
+on its own. No product is decided by this ADR.
 
 The model, one sentence each:
 
@@ -424,19 +434,22 @@ The model, one sentence each:
     extractor, because the forms differ. `backend-br/vagas` has two
     forms, the Portuguese one and the English one (3 posts in 30 use the
     English one). Only the Portuguese variant is built now; the English
-    variant waits for the country decision of item 13. `DevOps-Brasil/Vagas`
+    variant waits for the spec change of item 13. `DevOps-Brasil/Vagas`
     needs one extractor.
 12. **Currencies.** The extractor reads any ISO 4217 currency from the
     salary section or the currency field, as R-003 allows. It does not
     filter by currency and does not convert: the maintainer's strong
     currencies (USD, EUR, GBP, CAD, AUD, CHF) are accepted like BRL.
-13. **Decisions for a maintainer.** These do not block the adapter for the
-    Portuguese posts, and they decide what happens to English and global
-    posts: the country of a worldwide or Latin America post (options in the
-    section above; until it is decided, such posts are rejected with
-    `country-missing` and there is no default country), the contract type
-    of an English post (the catalog has only CLT and PJ), and whether
-    Chinese-language posts are in scope for `rebase-network/who-is-hiring`.
+13. **Decisions of the maintainer.** They do not block the adapter for the
+    Portuguese posts. (a) `specs/003-job-model/spec.md` will be amended to
+    accept a worldwide or regional scope (for example worldwide, LATAM, or a
+    list of countries) for remote jobs, and a remote job that is not open to
+    Brazil is rejected; until then there is no default country and a post
+    that names only a region is rejected with `country-missing`. (b) The
+    contract type catalog will be made neutral, with CLT and PJ kept as the
+    Brazilian cases. (c) There will be no restriction by posting language.
+    The new rules and the final list of values go in a spec issue, not here;
+    the English variant of the extractor waits for that spec change.
 
 ## Consequences
 
@@ -449,19 +462,20 @@ The model, one sentence each:
   posts, but this ADR does not change R-003. The extractors need one parser
   for the form of each repository, and they break when a repository changes
   its form.
-- **To watch.** The clause about job boards in the terms (confirm the
-  reading); the count is one page of 30 issues on one date; the 5 second
+- **To watch.** The count is one page of 30 issues on one date; the 5 second
   rate leaves a wide margin, but a shared IP address can exhaust the 60 per
   hour of unauthenticated calls, which is the trigger to add a token. A
   maintainer may later approve `frontendbr/vagas` if its template adds a
-  salary field, or reconsider `rebase-network/who-is-hiring` if posts in
-  Chinese are accepted. The one post in 30 that meets the English goal is
-  not collected: its English variant is not built, and such a post would be
-  rejected with `country-missing`, until the country decision is taken.
+  salary field, or reconsider `rebase-network/who-is-hiring` if its posts
+  start to name Brazil or LATAM. The one post in 30 that meets the English
+  goal is not collected: its English variant is not built, and such a post
+  would be rejected with `country-missing`, until the spec change of item 13
+  is made.
 - **Spec.** `specs/005-collect-jobs/spec.md` lists GitHub as a candidate and
   needs no change. The configuration key for the token and the list of
-  repositories need a spec change before code (ER-001): this ADR proposes it
-  and edits no protected file.
+  repositories need a spec change before code (ER-001), and so do the
+  decisions of item 13 for `specs/003-job-model/spec.md`: a spec issue
+  carries them. This ADR edits no protected file.
 
 ## Checklist (ADR-007, section 10)
 
