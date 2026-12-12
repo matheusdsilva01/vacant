@@ -27,10 +27,11 @@ request every 5 seconds, and only paths that robots.txt allows.
 | robots.txt | Status 200, `User-agent: *` and `Allow: /` [S2] |
 
 The terms were read in full. Nothing in them forbids reading public posts,
-so the terms are not what stops this source. The terms do explain the
-lead: a post made only to advertise a job is the commercial-only kind that
-the community does not want, and the site has no jobs section (its
-navigation has "Relevantes" and "Recentes" only).
+so the terms are not what stops this source. The terms do not mention job
+postings and only forbid posts with an exclusively commercial focus. As
+the lead said, the community treats posts that only share a job as
+unwelcome, and the site has no jobs section (its navigation has
+"Relevantes" and "Recentes" only).
 
 ### Volume
 
