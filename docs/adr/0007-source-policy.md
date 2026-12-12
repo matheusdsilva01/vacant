@@ -1,6 +1,6 @@
 # ADR-007: scraping and source policy
 
-Status: proposed
+Status: accepted
 Date: 2026-12-12
 
 ## Question
@@ -322,7 +322,7 @@ person who asks about the same source (R-012).
   ADR-015 defines when a 429 does not end, a maintainer judges it.
 - **Spec.** `specs/005-collect-jobs/spec.md` lists ADR-007 as a planned
   decision and needs no change. This ADR proposes no edit to a protected
-  file. The status is `proposed`: a maintainer sets it to `accepted`.
+  file.
 
 ## Sources
 
