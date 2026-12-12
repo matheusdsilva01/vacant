@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"vacant/internal/domain"
 )
 
 const MaxForumTags = 20
@@ -30,29 +28,16 @@ func (e *TooManyTagsError) Unwrap() error { return ErrTooManyTags }
 type TagSyncReport struct {
 	Created []string
 	Extra   []string
+	Wanted  int
 }
 
 type SyncTags struct {
 	forum TagForum
+	names TagNames
 }
 
-func NewSyncTags(forum TagForum) *SyncTags {
-	return &SyncTags{forum: forum}
-}
-
-func WantedTags() []string {
-	areas, workModels, contracts := domain.Areas(), domain.WorkModels(), domain.ContractTypes()
-	tags := make([]string, 0, len(areas)+len(workModels)+len(contracts))
-	for _, area := range areas {
-		tags = append(tags, string(area))
-	}
-	for _, workModel := range workModels {
-		tags = append(tags, string(workModel))
-	}
-	for _, contract := range contracts {
-		tags = append(tags, string(contract))
-	}
-	return tags
+func NewSyncTags(forum TagForum, names TagNames) *SyncTags {
+	return &SyncTags{forum: forum, names: names}
 }
 
 func (s *SyncTags) Run(ctx context.Context) (TagSyncReport, error) {
@@ -60,8 +45,8 @@ func (s *SyncTags) Run(ctx context.Context) (TagSyncReport, error) {
 	if err != nil {
 		return TagSyncReport{}, fmt.Errorf("read forum tags: %w", err)
 	}
-	wanted := WantedTags()
-	var report TagSyncReport
+	wanted := s.names.All()
+	report := TagSyncReport{Wanted: len(wanted)}
 	for _, name := range wanted {
 		if !slices.Contains(current, name) {
 			report.Created = append(report.Created, name)

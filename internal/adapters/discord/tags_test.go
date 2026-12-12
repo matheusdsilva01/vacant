@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"vacant/internal/adapters/discord"
-	"vacant/internal/app"
 	"vacant/internal/testkit"
 )
 
@@ -169,7 +168,7 @@ func TestForumTagsAddKeepsTheExistingTagsWithTheirIdentity(t *testing.T) {
 
 func TestSyncTagsOnTheDiscordForumLeavesNineteenTagsAfterTwoRuns(t *testing.T) {
 	server := newTagServer()
-	useCase := app.NewSyncTags(newForumTags(t, server))
+	useCase := syncTagsFor(t, newForumTags(t, server))
 
 	first, err := useCase.Run(t.Context())
 	if err != nil {

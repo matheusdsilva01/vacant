@@ -10,16 +10,16 @@ import (
 	"vacant/internal/testkit"
 )
 
-func catalogTags() []string {
+func displayTags() []string {
 	tags := make([]string, 0, 19)
 	for _, area := range domain.Areas() {
-		tags = append(tags, string(area))
+		tags = append(tags, testkit.TagName(string(area)))
 	}
 	for _, workModel := range domain.WorkModels() {
-		tags = append(tags, string(workModel))
+		tags = append(tags, testkit.TagName(string(workModel)))
 	}
 	for _, contract := range domain.ContractTypes() {
-		tags = append(tags, string(contract))
+		tags = append(tags, testkit.TagName(string(contract)))
 	}
 	return tags
 }
@@ -30,20 +30,23 @@ func sorted(names []string) []string {
 	return out
 }
 
-func TestWantedTagsAreTheNineteenOfR008(t *testing.T) {
-	wanted := app.WantedTags()
-
-	if len(wanted) != 19 {
-		t.Fatalf("wanted %d tags, want 19", len(wanted))
+func TestSyncTagsReportsTheNineteenWantedDisplayNames(t *testing.T) {
+	report, err := syncTagsFor(t, testkit.NewFakeTagForum()).Run(t.Context())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
 	}
-	if !slices.Equal(sorted(wanted), sorted(catalogTags())) {
-		t.Fatalf("wanted tags = %v, want the area, work model and contract catalogs", wanted)
+
+	if report.Wanted != 19 {
+		t.Fatalf("wanted %d tags, want 19", report.Wanted)
+	}
+	if !slices.Equal(sorted(report.Created), sorted(displayTags())) {
+		t.Fatalf("created = %v, want the display names of the catalogs", report.Created)
 	}
 }
 
 func TestSyncTagsFillsAnEmptyForumWithNineteenTagsAndIsIdempotent(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
-	useCase := app.NewSyncTags(forum)
+	useCase := syncTagsFor(t, forum)
 
 	first, err := useCase.Run(t.Context())
 	if err != nil {
@@ -57,8 +60,8 @@ func TestSyncTagsFillsAnEmptyForumWithNineteenTagsAndIsIdempotent(t *testing.T) 
 	if got := forum.TagNames(); len(got) != 19 {
 		t.Fatalf("forum has %d tags, want 19: %v", len(got), got)
 	}
-	if !slices.Equal(sorted(forum.TagNames()), sorted(catalogTags())) {
-		t.Fatalf("forum tags = %v, want the catalogs", forum.TagNames())
+	if !slices.Equal(sorted(forum.TagNames()), sorted(displayTags())) {
+		t.Fatalf("forum tags = %v, want the display names", forum.TagNames())
 	}
 	if len(first.Created) != 19 {
 		t.Fatalf("first run created %d tags, want 19", len(first.Created))
@@ -72,9 +75,9 @@ func TestSyncTagsFillsAnEmptyForumWithNineteenTagsAndIsIdempotent(t *testing.T) 
 }
 
 func TestSyncTagsCreatesOnlyTheMissingTags(t *testing.T) {
-	forum := testkit.NewFakeTagForum("backend", "remote", "CLT")
+	forum := testkit.NewFakeTagForum("T-backend", "T-remote", "T-CLT")
 
-	report, err := app.NewSyncTags(forum).Run(t.Context())
+	report, err := syncTagsFor(t, forum).Run(t.Context())
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -82,7 +85,7 @@ func TestSyncTagsCreatesOnlyTheMissingTags(t *testing.T) {
 	if len(report.Created) != 16 {
 		t.Fatalf("created %d tags, want 16: %v", len(report.Created), report.Created)
 	}
-	for _, kept := range []string{"backend", "remote", "CLT"} {
+	for _, kept := range []string{"T-backend", "T-remote", "T-CLT"} {
 		if slices.Contains(report.Created, kept) {
 			t.Fatalf("created %q again", kept)
 		}
@@ -93,9 +96,9 @@ func TestSyncTagsCreatesOnlyTheMissingTags(t *testing.T) {
 }
 
 func TestSyncTagsKeepsAndReportsAnExtraTag(t *testing.T) {
-	forum := testkit.NewFakeTagForum("legacy", "backend")
+	forum := testkit.NewFakeTagForum("legacy", "T-backend")
 
-	report, err := app.NewSyncTags(forum).Run(t.Context())
+	report, err := syncTagsFor(t, forum).Run(t.Context())
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -112,9 +115,9 @@ func TestSyncTagsKeepsAndReportsAnExtraTag(t *testing.T) {
 }
 
 func TestSyncTagsFailsBeforeChangingAnythingWhenTheForumCannotHoldTheTags(t *testing.T) {
-	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "backend")
+	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "T-backend")
 
-	report, err := app.NewSyncTags(forum).Run(t.Context())
+	report, err := syncTagsFor(t, forum).Run(t.Context())
 
 	var tooMany *app.TooManyTagsError
 	if !errors.As(err, &tooMany) || len(report.Created) != 0 {
@@ -142,7 +145,7 @@ func TestSyncTagsReportsAForumThatCannotBeRead(t *testing.T) {
 	boom := errors.New("boom")
 	forum.FailReadWith(boom)
 
-	report, err := app.NewSyncTags(forum).Run(t.Context())
+	report, err := syncTagsFor(t, forum).Run(t.Context())
 
 	if !errors.Is(err, boom) || len(report.Created) != 0 {
 		t.Fatalf("error = %v, want the read failure", err)
@@ -154,7 +157,7 @@ func TestSyncTagsReportsATagThatCannotBeAdded(t *testing.T) {
 	boom := errors.New("boom")
 	forum.FailAddWith(boom)
 
-	report, err := app.NewSyncTags(forum).Run(t.Context())
+	report, err := syncTagsFor(t, forum).Run(t.Context())
 
 	if !errors.Is(err, boom) || len(report.Created) != 0 {
 		t.Fatalf("error = %v, want the add failure", err)

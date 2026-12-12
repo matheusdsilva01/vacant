@@ -1,0 +1,22 @@
+package testkit
+
+import (
+	"vacant/internal/app"
+	"vacant/internal/domain"
+)
+
+func TagName(value string) string { return "T-" + value }
+
+func TagMessages() app.Messages {
+	messages := app.Messages{}
+	for _, area := range domain.Areas() {
+		messages[app.AreaTagKey(area)] = TagName(string(area))
+	}
+	for _, workModel := range domain.WorkModels() {
+		messages[app.WorkModelTagKey(workModel)] = TagName(string(workModel))
+	}
+	for _, contract := range domain.ContractTypes() {
+		messages[app.ContractTagKey(contract)] = TagName(string(contract))
+	}
+	return messages
+}

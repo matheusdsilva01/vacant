@@ -50,6 +50,7 @@ type Post struct {
 
 type PostRenderer struct {
 	messages Messages
+	tags     TagNames
 }
 
 func PostMessageKeys() []string {
@@ -67,7 +68,11 @@ func NewPostRenderer(messages Messages) (PostRenderer, error) {
 			return PostRenderer{}, fmt.Errorf("%w: %s", ErrMissingMessage, key)
 		}
 	}
-	return PostRenderer{messages: maps.Clone(messages)}, nil
+	tags, err := NewTagNames(messages)
+	if err != nil {
+		return PostRenderer{}, err
+	}
+	return PostRenderer{messages: maps.Clone(messages), tags: tags}, nil
 }
 
 func (r PostRenderer) Render(job domain.Job, evaluation domain.LanguageEvaluation) (Post, error) {
@@ -79,8 +84,7 @@ func (r PostRenderer) Render(job domain.Job, evaluation domain.LanguageEvaluatio
 	if err != nil {
 		return Post{}, err
 	}
-	tags := []string{string(job.Area()), string(job.WorkModel()), string(job.ContractType())}
-	return Post{Title: title, Body: body, Tags: tags}, nil
+	return Post{Title: title, Body: body, Tags: r.tags.Of(job)}, nil
 }
 
 func units(s string) int { return len(utf16.Encode([]rune(s))) }

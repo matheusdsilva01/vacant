@@ -1,6 +1,7 @@
 package discord_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ func previewCommand(t *testing.T) discord.Command {
 
 func rendererForPreview(t *testing.T) app.PostRenderer {
 	t.Helper()
-	renderer, err := app.NewPostRenderer(app.Messages{
+	messages := app.Messages{
 		app.MessageCompany:         "Company",
 		app.MessageLevel:           "Level",
 		app.MessageArea:            "Area",
@@ -29,7 +30,9 @@ func rendererForPreview(t *testing.T) app.PostRenderer {
 		app.MessageApplyLink:       "Apply link",
 		app.MessageSummary:         "Summary",
 		app.MessageLanguageWarning: "Warning: {languages}",
-	})
+	}
+	maps.Copy(messages, testkit.TagMessages())
+	renderer, err := app.NewPostRenderer(messages)
 	if err != nil {
 		t.Fatalf("NewPostRenderer: %v", err)
 	}
@@ -56,7 +59,7 @@ func TestPreviewCommandRepliesWithTheTitleBodyAndTagsOfTheSample(t *testing.T) {
 	if reply.Values["title"] != "[senior] backend · Java, Go — Acme" {
 		t.Fatalf("title = %q, want the sample title", reply.Values["title"])
 	}
-	if reply.Values["tags"] != "backend, remote, CLT" {
+	if reply.Values["tags"] != "T-backend, T-remote, T-CLT" {
 		t.Fatalf("tags = %q, want the sample tags", reply.Values["tags"])
 	}
 	if !strings.HasPrefix(reply.Values["body"], "Company: Acme\n") {
@@ -88,7 +91,7 @@ func TestAMaintainerGetsOneEphemeralPreviewAndNothingElseHappens(t *testing.T) {
 	}
 
 	text := h.recorder.replyText(t)
-	for _, want := range []string{"Preview only.", "[senior] backend · Java, Go — Acme", "Tags: backend, remote, CLT", "Apply link: https://jobs.example/sample/apply"} {
+	for _, want := range []string{"Preview only.", "[senior] backend · Java, Go — Acme", "Tags: T-backend, T-remote, T-CLT", "Apply link: https://jobs.example/sample/apply"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply %q does not contain %q", text, want)
 		}
