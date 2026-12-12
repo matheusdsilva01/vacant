@@ -12,6 +12,14 @@ decision is about a method plus a short list of approved repositories. This
 ADR follows the gates and the checklist of ADR-007 and satisfies R-012 of
 `specs/005-collect-jobs/spec.md`.
 
+The first version of this ADR looked only at Brazilian repositories in
+Portuguese, because the discovery search was "vagas in:name". That was a
+bias of the research, not a rule: R-012 allows "other global sources", and
+`specs/003-job-model/spec.md` accepts any country and any currency. The
+maintainer wants English jobs that pay in a strong currency (USD, EUR, GBP,
+CAD, AUD, CHF) and are open to candidates in Brazil. This revision adds a
+second round of discovery in English and keeps the first round.
+
 ## Evidence
 
 Access date: 2026-12-12. Every request was unauthenticated, used the
@@ -90,7 +98,7 @@ The gates pass: the terms allow the API for this use, the API hosts are not
 blocked, and the limits fit the plan below. No maintainer decision is
 blocking, except the confirmation of the clause reading above.
 
-### Candidates
+### Candidates in Portuguese (first round)
 
 Discovery used one repository search for names with "vagas" (Search API,
 unauthenticated, two calls [S7]), then one listing of the 30 newest open
@@ -133,10 +141,149 @@ newest page only.
   backend-pt/vagas, frontend-pt/vagas and nodejsdevbr/vagas (one or no
   open issue), and the SouJunior repositories (applications, not posts).
 
-### Fields of the two best candidates
+### Candidates in English (second round)
 
-Both examples are written by hand from the structure of one issue each. No
-name, e-mail, phone, profile link or quoted text of a post is kept.
+Discovery used 4 repository searches [S7], sorted by stars, for "remote
+jobs", "hiring" in the name, "job board" and "who is hiring", all with
+`archived:false`. Of the 80 repositories on the first pages, the ones that
+could hold jobs as issues were judged with one listing of the 30 newest open
+items each [S6], 6 calls, and one README read [S11]. The others were judged
+from the search data only (name, description, open count, last push,
+license) and are marked below.
+"New" counts non-PR issues created since 2026-11-14.
+
+| Repository | Issues | New (28 d) | Language | License | Decision |
+| --- | --- | --- | --- | --- | --- |
+| rebase-network/who-is-hiring | 909 open | 22 of 29 | Chinese | CC0 | Defer |
+| matildaexp/remote-latam | 2 | 0 | English | none | Drop |
+| remoteintech/remote-jobs | 4 | 0 | English | NOASSERTION | Drop |
+| zero-to-mastery/ZtM-Job-Board | 2 | 0 | English | MIT | Drop |
+| hacker-job/hacker-job | 0 | 0 | English | MIT | Drop |
+| tramcar/awesome-job-boards | 0 (30 PRs) | 0 | English | none | Drop |
+| lukasz-madon/awesome-remote-job | PRs | n/a | English | none | Drop |
+| poteto/hiring-without-whiteboards | Search data | n/a | English | MIT | Drop |
+
+- **rebase-network/who-is-hiring.** The only repository found with real
+  issue volume. Hiring teams open an issue per job and the maintainers lay
+  out the list; the README says the jobs are published by the hiring side
+  and that the community takes no responsibility for them [S11]. The posts
+  are in Chinese, for the Web3 and crypto industry and for China and Hong
+  Kong; 0 of 29 titles are in English. Pay is often in RMB or in USD. The
+  repository is CC0, but that license covers the repository, not a promise
+  about the text of each post. Deferred, not dropped: it is the only source
+  with a USD yield, but its language and audience are far from the stated
+  goal, so a maintainer must decide whether Chinese-language posts are in
+  scope at all (see the decisions below).
+- **matildaexp/remote-latam.** LATAM-focused by its name, but the newest
+  open item is from 2024-07 and there is no license. Dropped as dead and
+  with no stated terms.
+- **remoteintech/remote-jobs.** 12 of the 16 newest open items are pull
+  requests, the 4 issues are not new, and the license is not asserted.
+  Dropped: no flow of postings as issues.
+- **zero-to-mastery/ZtM-Job-Board.** 2 open issues, none new in 28 days.
+  **hacker-job/hacker-job.** No open issue. Both dropped for volume.
+- **tramcar/awesome-job-boards, lukasz-madon/awesome-remote-job,
+  poteto/hiring-without-whiteboards.** Curated lists of links or companies
+  that change by pull request. They hold no postings, and two have no
+  license. Dropped as off-scope.
+- Also seen in the searches and not listed: job board applications (code,
+  not jobs), regional lists (for example for Spain, Germany and China),
+  repositories with no push since 2022 to 2024, and repositories with no
+  license.
+
+Result, plainly: the English search found no repository worth an adapter.
+Among the public repositories where jobs are posted as issues, the English
+ones are either lists maintained by pull request or dead, and the one that
+is alive is in Chinese.
+
+### Yield of the best candidates
+
+Only one repository from the English search qualifies for a count, so the
+two best are `rebase-network/who-is-hiring` and, for comparison,
+`backend-br/vagas`, which turned out to hold English posts too. The counts
+are on the newest page of 30 items of each, by title and by the named
+sections of the form (a section was read only to count a figure, a currency,
+a period or a place; nothing is quoted). `backend-br/vagas` was listed again
+on 2026-12-12 for this count.
+
+| Measure | rebase-network | backend-br/vagas |
+| --- | --- | --- |
+| Issues in the sample | 29 | 30 |
+| Posts in English | 0 | 3 (English form) |
+| Remote | 19 (title) | 18 (label) |
+| Figure in USD, EUR, GBP, CAD, AUD or CHF | 6 (title) | 2 (section) |
+| Figure, currency and period (R-003) | 1 | 2 |
+| Strong currency and R-003 complete | 1 | 1 |
+| Names Brazil or LATAM | 0 | 6 |
+
+- In `backend-br/vagas`, 3 of 30 posts use an English form. All 3 are
+  remote and contract work. One gives a USD range per month for Latin
+  America, one says the pay is told in the application, and one is paid on
+  commission. The 2 posts with a figure, a currency and a period are that
+  USD post and one post that gives a BRL hourly rate. A fourth post gives a
+  EUR range with no period.
+- So the goal of the maintainer (English, strong currency, open to Brazil)
+  is met by 1 post in 30 in the best repository, about one a month. The 6
+  posts that name Brazil or LATAM are 4 Brazilian ones and 2 Latin
+  American ones.
+- In `rebase-network`, 5 more titles give a USD figure with no period, which
+  a maintainer could read as per month; with that guess the share is about 1
+  in 5, but R-003 does not allow the guess. None of the 29 titles names
+  Brazil or LATAM, none is in English, and 16 name an operations, business
+  development, product, support, tax or media role (some also list
+  developer roles). "Open to Brazil" is not shown by the evidence.
+- Compared with the Portuguese posts (2 in 30 complete in R-003 terms, one
+  in BRL and one in USD), the English search does not add yield by itself.
+  The English posts that exist are in an approved repository.
+
+### Country, contract type and language policy
+
+These are decisions for the maintainer. This ADR edits no spec.
+
+**Country (R-004).** R-004 rejects a job whose country cannot be determined.
+In `rebase-network`, 19 of 29 titles are remote and 17 of those name no city
+or country, so 17 of 29 sampled posts would be rejected with
+`country-missing`; the other 10 titles are not remote. The same happens in
+the approved repository: the 3 English-form posts of `backend-br/vagas` say
+"Latin America" or give no location, so all 3 would be rejected with
+`country-missing`, including the only post that meets the goal of the
+maintainer. For "remote, worldwide" or "remote, LATAM" posts the extractor
+can record nothing reliable: a worldwide job has no country, and a LATAM job
+has several. The options:
+
+1. Record the country of the company when the post names it, and reject
+   otherwise. Simple, and it rejects most worldwide posts.
+2. A per-repository default country in the configuration (for example `BR`
+   for the Portuguese repositories). Right for Brazilian repositories,
+   wrong for a global one.
+3. A spec change that defines a value for "worldwide" and a rule for "LATAM
+   or a list of countries". Needed before any global source is built.
+4. Keep rejecting such posts. Safe, and it makes every global source nearly
+   empty.
+
+Recommendation: option 2 for the two Portuguese repositories now, and
+option 3 before any global source gets its own adapter.
+
+**Contract type (R-002).** The catalog has only CLT and PJ. An English post
+says full time, part time or contractor. The extractor can map a contractor
+to PJ at best, and a full-time employee has no value. This also needs a
+maintainer decision before a global source is built.
+
+**Language policy (R-005), by title words only.** Of the 29 sampled titles
+of `rebase-network`, 8 name a language: Go (4), C++ (2), Java (1) and
+Node.js (1). The policy would reject at most 1 of 29: the Node.js backend
+post, if no other language and no Nest.js is named, because JavaScript is
+banned in the backend area. The other 7 pass, and 21 of 29 name no language
+and are not rejected by the policy. Posting language is a separate point:
+R-004 records any BCP 47 tag and the spec has no rule that limits it, so an
+English-only goal needs a rule that the maintainers have to write.
+
+### Fields of the best candidates
+
+The examples are written by hand from the structure of one issue each. No
+name, e-mail, phone, profile link or quoted text of a post is kept. The
+first two come from the Portuguese round and the third is the best English
+example, found inside an approved repository.
 
 1. `backend-br/vagas` issue 12493, opened 2026-11-07. Labels give the level
    (junior), the hiring regime (PJ), the work model (remote) and the stack
@@ -154,6 +301,18 @@ name, e-mail, phone, profile link or quoted text of a post is kept.
    a monthly period would be an assumption: R-003 needs it, and the
    extractor rejects the post unless a maintainer approves the assumption for
    a CLT job.
+3. `backend-br/vagas` issue 12495, opened 2026-11-18, the best English
+   example (the English form of the same repository). It is written in
+   English, with its own section names: work model, contract type, location,
+   salary range, job description and how to apply. The work model is remote.
+   The contract type says contractor and PJ, so the contract is PJ. The
+   salary range gives a USD range per month, so the salary (two amounts in
+   minor units), the currency and the period (month) are readable, and the
+   currency is a strong one. The location says Latin America, so the post
+   is open to Brazil but names no country: under R-004 the extractor cannot
+   record one and the post would be rejected with `country-missing` (see
+   the decision below). The posting language is `en`. This one post is the
+   whole yield of the maintainer's goal in the sample.
 
 | Field of R-001 and R-003 | Where it is read |
 | --- | --- |
@@ -172,17 +331,20 @@ name, e-mail, phone, profile link or quoted text of a post is kept.
 | Short summary | The first words of the job description, cut by the extractor |
 
 Salary is the weak field. In the 30 newest issues of `backend-br/vagas`, 10
-use the form, and 9 of them have a salary section. Only 2 of those 9 hold a
-figure ("a combinar", an unfilled answer, a stock option offer and a
-training grant are not a salary), and only one of the two has a period.
-Expected yield with `REQUIRE_SALARY` on is about one accepted job in ten
-posts of the best repository. In `DevOps-Brasil/Vagas`, 1 of 8 newest issues
-carries the label for a stated salary.
+use the Portuguese form, and 9 of them have a salary section. Only 2 of those
+9 hold a figure ("a combinar", an unfilled answer, a stock option offer and
+a training grant are not a salary), and only one of the two has a period.
+Counting the 3 English-form posts, 2 of 30 posts are complete under R-003
+(one BRL hourly rate and one USD monthly range), and with `REQUIRE_SALARY`
+on, the salary rule alone leaves about one job in 15 posts, a few a month
+at the volume seen. In `DevOps-Brasil/Vagas`, 1 of 8 newest issues carries
+the label for a stated salary.
 
 ## Options
 
 - **Build the adapter for all candidates.** Rejected: two candidates have no
-  salary field, one has no license, one is dead.
+  salary field, one has no license, one is dead, and the only live English
+  search result is in Chinese.
 - **Build with limits.** One adapter for the method, a fixed list of two
   approved repositories, open issues only, no search. Cost: a few requests a
   day. Gain: a small, steady flow of jobs from two moderated communities,
@@ -196,6 +358,17 @@ Build with limits, because the gates pass and two moderated repositories
 post about 14 jobs in four weeks in a fixed form, but only about one post in
 ten states a salary, so the adapter starts small and is limited to two
 repositories.
+
+The English search changes the list by nothing: no English repository is
+approved, because none is alive with postings that can be read (see the
+second round above). The English and strong-currency jobs that exist come
+from the approved `backend-br/vagas`, which has an English form, and they
+are about one post in 30. The other kind of global source that should get its
+own ADR, not this one, is a public job-board API or feed that states its
+terms and carries jobs in English with a salary and a country (for example
+the public job feeds of remote-work boards or of applicant tracking
+systems). None was examined here; GitHub issues are the wrong place to
+look for English volume, and an ADR per feed is the route of R-012.
 
 The model, one sentence each:
 
@@ -241,6 +414,20 @@ The model, one sentence each:
     `retry-after` header is a rate limit, not a refusal: it follows section
     6 of ADR-007 (the run ends, no request until the time stated). Any other
     401 or 403 follows the three-run rule of section 6.
+11. **Extractor per repository.** Each approved repository has its own
+    extractor, because the forms differ. `backend-br/vagas` needs two
+    variants, the Portuguese form and the English form (about 1 post in 10
+    uses the English one), and `DevOps-Brasil/Vagas` needs one.
+12. **Currencies.** The extractor reads any ISO 4217 currency from the
+    salary section or the currency field, as R-003 allows. It does not
+    filter by currency and does not convert: the maintainer's strong
+    currencies (USD, EUR, GBP, CAD, AUD, CHF) are accepted like BRL.
+13. **Decisions for a maintainer.** These do not block the adapter for the
+    Portuguese posts, and they decide what happens to English and global
+    posts: the country of a worldwide or Latin America post (options in the
+    section above, with option 2 as the interim), the contract type of an
+    English post (the catalog has only CLT and PJ), and whether
+    Chinese-language posts are in scope for `rebase-network/who-is-hiring`.
 
 ## Consequences
 
@@ -257,7 +444,9 @@ The model, one sentence each:
   rate leaves a wide margin, but a shared IP address can exhaust the 60 per
   hour of unauthenticated calls, which is the trigger to add a token. A
   maintainer may later approve `frontendbr/vagas` if its template adds a
-  salary field.
+  salary field, or reconsider `rebase-network/who-is-hiring` if posts in
+  Chinese are accepted. The one post in 30 that meets the English goal is
+  lost to `country-missing` until the country decision is taken.
 - **Spec.** `specs/005-collect-jobs/spec.md` lists GitHub as a candidate and
   needs no change. The configuration key for the token and the list of
   repositories need a spec change before code (ER-001): this ADR proposes it
@@ -312,9 +501,12 @@ Accessed 2026-12-12.
   <https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api>
 - S6: REST API endpoints for issues:
   <https://docs.github.com/en/rest/issues/issues>
-- S7: Search API, repositories (one call for discovery):
-  <https://api.github.com/search/repositories?q=vagas+in:name>
+- S7: Search API, repositories (6 calls in all: 2 with "vagas in:name" and
+  4 in English, "remote jobs", "hiring", "job board", "who is hiring"):
+  <https://api.github.com/search/repositories>
 - S8: README of `backend-br/vagas`: <https://github.com/backend-br/vagas>
 - S9: README of `DevOps-Brasil/Vagas`:
   <https://github.com/DevOps-Brasil/Vagas>
 - S10: README of `frontendbr/vagas`: <https://github.com/frontendbr/vagas>
+- S11: README of `rebase-network/who-is-hiring`:
+  <https://github.com/rebase-network/who-is-hiring>
