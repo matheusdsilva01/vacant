@@ -1,6 +1,6 @@
 # ADR-011: GitLab as a source
 
-Status: proposed
+Status: accepted
 Date: 2026-12-12
 
 ## Question
@@ -9,7 +9,10 @@ Does GitLab hold job posts worth collecting, and does an official route allow
 Vacant to collect them? This ADR follows the gates of ADR-007 in order and
 stops at the first that fails. It satisfies R-012 of
 `specs/005-collect-jobs/spec.md`. A gate failed, so the volume was not
-measured: any request to measure it would have broken the gate.
+measured: any request to measure it would have broken the gate. The
+maintainer confirmed the reading of clause 1.3.9, and the decision already
+stands on robots.txt alone (`Disallow: /api/v*`), which ADR-007 treats as a
+closed gate.
 
 ## Evidence
 
