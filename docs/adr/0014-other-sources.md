@@ -1,6 +1,6 @@
 # ADR-014: other global job sources worth adding
 
-Status: proposed
+Status: accepted
 Date: 2026-12-12
 
 ## Question
@@ -75,20 +75,24 @@ the filter.
   commercial products, including aggregators; the permission does not extend
   to unauthorized scraping [S2, section 4.7]. The documentation asks to credit
   Jobicy as the source and to keep apply links from the free API pointing to
-  the Jobicy pages, allows storing and redistributing the data, and imposes no
-  retention limit [S3].
+  the Jobicy pages, and allows storing and redistributing the data. There is
+  no fixed retention period, but closed or expired jobs must be marked
+  unavailable and excluded from active listings [S3].
 - **API.** `GET https://jobicy.com/api/jobs`, no key. Up to 100 jobs per page,
-  a cursor, filters `geo`, `industry` and `tag`, a window of the last 7 days,
-  and a rate limit of 30 requests per second per IP address; a 429 carries
-  `Retry-After` [S3].
+  a cursor, filters `geo`, `industry` and `tag`, a window of the last 7 days
+  with a publication delay of three hours, and a rate limit of 30 requests
+  per second per IP address; a 429 carries `Retry-After`. A free status
+  endpoint, `/api/jobs/status?ids=`, answers `active`, `closed` or `unknown`
+  for stored job ids [S3].
 - **Structured fields.** Salary minimum and maximum, `salaryCurrency` (ISO
   code) and `salaryPeriod`; a location field `jobGeo` with names such as
   `USA`, `LATAM`, `Anywhere` or a list of countries, which are names and not
   ISO codes; level, type and category; a supplied excerpt; the publication
   date; the Jobicy URL [S3].
-- **Limits.** 7-day window; no ISO country; no posting language and no
-  stack; the apply link is the Jobicy page, because the original link needs a
-  paid key [S3].
+- **Limits.** 7-day window and a three-hour publication delay, and a job that
+  leaves the window may still be open; no ISO country; no posting language and
+  no stack; the apply link is the Jobicy page, because the original link needs
+  a paid key [S3].
 
 ### 2. Himalayas: hold, rejected until a maintainer decides
 
@@ -223,8 +227,15 @@ Model points for the Jobicy source:
    `country-missing`.
 6. **Language and stack.** The API gives neither. The posting language is
    detected from the text and the stack from the title and the excerpt.
-7. **Window.** The API returns only 7 days, so a run that fails for a few days
-   loses nothing older than the window and nothing is lost on a short outage.
+7. **Window and delay.** The API returns only 7 days, so a run that fails for a
+   few days loses nothing older than the window and nothing is lost on a short
+   outage. A job appears about three hours after it is published, so a run
+   does not expect a job in the minutes after its date.
+8. **Expired jobs.** There is no fixed retention period, but a closed or
+   expired job must be marked unavailable and excluded from active listings.
+   The adapter checks the stored ids with the status endpoint. Only an explicit
+   `closed` answer marks a job unavailable: `unknown`, and the absence of a
+   job from the 7-day feed, do not prove closure.
 
 ## Proposed issues
 
@@ -242,6 +253,10 @@ For a maintainer to create. One per accepted source, plus one conditional.
      has the salary in minor units, the currency and the period; given a job
      with no salary, then it is rejected with `salary-missing`; given a 429
      with `Retry-After`, then no request goes out before the time stated.
+   - Acceptance, expired jobs: given a stored Jobicy job whose status answer
+     is `closed`, then it is marked unavailable and excluded from active
+     listings; given a job whose answer is `unknown`, or that only left the
+     7-day feed, then it is not marked closed.
 2. **`[SOURCE] Himalayas source adapter` (create only if a maintainer
    decides that the clause on sites and apps you operate allows the Discord
    forum, or Himalayas confirms it in writing).** The same shape, with the
@@ -258,6 +273,12 @@ For a maintainer to create. One per accepted source, plus one conditional.
 - **To watch.** The terms and robots.txt of all seven can change. Himalayas is
   the most valuable source for Brazil and is blocked only by one clause.
   Jobicy's free API keeps no direct apply link, so the post links to Jobicy.
+- **Open point for the maintainer.** `specs/004-publish-jobs/spec.md` and
+  `specs/005-collect-jobs/spec.md` say nothing about jobs that expire or
+  close. Only the task list of feature 004 mentions it: issue #103, "Archive
+  or lock posts of jobs that are gone", milestone M6. The duty of Jobicy to
+  mark closed jobs unavailable needs a decision on who does it and when, and
+  a spec change if it is a requirement. This ADR edits no spec.
 - **Spec.** `specs/005-collect-jobs/spec.md` needs no change: R-012 asks for an
   ADR per source and this ranks seven. This ADR proposes no edit to a protected
   file.
