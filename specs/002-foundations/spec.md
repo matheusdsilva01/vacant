@@ -62,11 +62,27 @@ release. Milestones: M1 and M5.
   accepts `pt-BR` or `en` (R-018); changing it after the forum setup makes
   the tag display names new tags (ADR-005), and the old tags stay as
   extras because the sync never deletes a tag (R-008).
-  `REQUIRE_SALARY` is optional and defaults to true (R-003).
+  `DISCORD_NOTIFY_ROLES` is optional and holds the ids of the notification
+  roles (R-037 of `specs/004-publish-jobs/spec.md`) in one value: pairs
+  `<kind>:<value>=<id>` separated by commas, where `<kind>` is `area` or
+  `level`, `<value>` is a catalog value and `<id>` is a positive Discord id,
+  for example `area:backend=111,level:senior=222`. It is not a secret. A
+  value with no pair, an empty variable and an absent variable all mean no
+  mention for that value. A pair with an unknown kind or value, a bad id or
+  a repeated key stops the start with an error that names the variable.
   A missing or invalid variable stops the start with an error that names
   it.
-- **Acceptance:** Given a missing token, then the process exits non-zero with
-  a message naming the variable and never printing a secret.
+- **Acceptance:**
+  - Given a missing token, then the process exits non-zero with a message
+    naming the variable and never printing a secret.
+  - Given `DISCORD_NOTIFY_ROLES` with `area:backend=111,level:senior=222`,
+    then the configuration holds the role 111 for the area `backend` and the
+    role 222 for the level `senior` and none for any other value.
+  - Given no `DISCORD_NOTIFY_ROLES`, then the process starts and no post
+    mentions a role.
+  - Given `DISCORD_NOTIFY_ROLES` with `area:cooking=1`, `level:senior=0` or
+    the same pair twice, then the process exits non-zero naming the
+    variable.
 
 ### R-017 — Health check
 

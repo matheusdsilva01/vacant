@@ -11,6 +11,38 @@ the stack is the sum of every name plus 2 units each: 67 + 30 = 97 units,
 instead of 168. The total is 448 + 97 + 1140 = 1685, at most 2000. The
 decision is as below.
 
+Note, 2026-12-13: the job model now covers jobs outside Brazil, and the
+publication spec changes four numbers of this decision. The limits of
+Discord and the rest of the decision stand.
+
+- Tags: the contract types are `employee`, `contractor` and `internship`,
+  so the forum uses 14 + 3 + 3 = 20 tags, the channel maximum, and no slot
+  is free. Per post a job still has one area, one work model and one
+  contract type, so at most 3 tags are applied, at most 4 (R-008) and at
+  most 5. A 21st tag needs a new ADR. Tags named `CLT` and `PJ` are extra
+  tags, and the sync fails and names them until a maintainer removes them
+  (R-008).
+- Title: the template is
+  `[<language>][<scope>] [<level>] <area> · <languages> — <company>`. The
+  prefix is a language of at most 3 letters in brackets (5 units), a scope
+  of at most 12 units in brackets (14) and a space (1): 20 units. The
+  scope is a country code, the word `Worldwide` of the bundle, a region
+  name, or at most three country codes joined by `/` plus `+<n>`, and ISO
+  3166-1 has 249 codes, so `<n>` has at most 3 digits and `AA/BB/CC+246` has
+  12. The level, the area and the prefix are never cut. The proof becomes
+  40 + 20 = 60, at most 100, and with display names of 20 units
+  53 + 20 = 73, at most 100.
+- Body: the country and language line holds `<scope> / <language>`, at
+  most 12 + 3 + 3 = 18 units instead of the 8 budgeted, 10 more. A role
+  mention line holds at most two mentions of the form `<@&id>` (24 units
+  each with an id of 20 digits), a space and a line break: 50 more. The
+  salary line of a job with no salary holds a label of at most 20 units,
+  below the 60 budgeted. The total 1685 becomes 1685 + 60 = 1745, at most
+  2000.
+- Mentions: the message no longer sets `allowed_mentions` to none. It lists
+  exactly the notification roles of the post (R-037) and nothing else, so
+  source text still cannot ping anyone.
+
 ## Question
 
 What are the exact Discord limits for forum channels and posts, does the

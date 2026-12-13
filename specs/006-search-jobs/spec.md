@@ -15,11 +15,20 @@ Milestone: M4.
 
 - **Requirement:** `/vagas buscar` filters by area, level, work model,
   contract, programming language, currency, country, minimum salary and
-  keyword. Results are ephemeral, limited to ten per page, sorted with
-  priority languages first and then by newest, and link to the forum posts.
-  A per-user cooldown applies.
-- **Acceptance:** Given stored jobs, when a member searches with two filters,
-  then only matching jobs return, in the documented order.
+  keyword. Results are ephemeral, limited to ten per page, and link to the
+  forum posts. They are sorted by three keys in this order: priority
+  languages first, then the salary kind (`fixed`, then `range`, then
+  `none`), then newest first. A per-user cooldown applies.
+- **Acceptance:**
+  - Given stored jobs, when a member searches with two filters, then only
+    matching jobs return, in the documented order.
+  - Given three jobs that all match, A with no priority language and a fixed
+    salary, B with a priority language and no salary, C with a priority
+    language and a fixed salary, then the results are C, B, A.
+  - Given two matching jobs with the same priority and a `range` salary, the
+    second newer, then the newer comes first. Given a job with a `range`
+    and one with a `fixed` salary, both with a priority language and the
+    range newer, then the fixed one comes first.
 
 ## 3. Contracts
 

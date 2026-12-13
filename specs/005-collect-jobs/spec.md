@@ -12,7 +12,8 @@ sources, politely and without breaking any terms. Milestone: M3.
 ## 2. Scope
 
 - In: TabNews, GitHub, GitLab, LinkedIn and APInfo as candidates, plus other
-  global sources that pass the ADR criteria (R-012).
+  sources, national or international, that pass the ADR criteria
+  (R-012).
 - Out for v1: company career pages (milestone M6).
 - Never: scraping that a site forbids in its terms or robots.txt, and storing
   personal data of candidates.
@@ -77,12 +78,15 @@ pending, posts it and records the thread id, which makes it published.
 ### R-012 — Sources for v1
 
 - **Requirement:** Candidates are TabNews, GitHub, GitLab, LinkedIn and
-  APInfo, plus other global sources that pass the ADR criteria. Each is a
-  spike first; the result decides if an adapter is built. LinkedIn is
-  expected to be rejected unless its terms allow a route. Company career
-  pages are milestone M6.
+  APInfo, plus other sources, national or international, that pass the ADR
+  criteria. Each is a spike first; the result decides if an adapter is
+  built. LinkedIn is expected to be rejected unless its terms allow a route.
+  Company career pages are milestone M6.
 - **Acceptance:** Given the milestone M3, then every candidate has an ADR with
   a decision, and every accepted source has an adapter with fixture tests.
+  Given a source that lists only Brazilian jobs and one that lists jobs from
+  many countries, then both are candidates and each passes or fails by the
+  same ADR criteria.
 
 ### R-013 — Persistence
 
