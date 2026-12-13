@@ -56,12 +56,12 @@ func validCandidate(t *testing.T) domain.JobCandidate {
 		Company:        "Acme",
 		SourceName:     "tabnews",
 		SourceURL:      "https://jobs.example/jobs/1?utm_source=feed",
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,
 		Salary:         mustSalary(t),
-		Country:        mustCountry(t, "BR"),
+		Location:       domain.RemoteLocation(domain.WorldwideScope()),
 		Language:       mustContentLanguage(t, "pt-BR"),
 		StackLanguages: []domain.ProgrammingLanguage{domain.LanguageSQL, domain.LanguageJava, domain.LanguageSQL},
 		PublishedAt:    time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
@@ -97,8 +97,8 @@ func TestNewJobAcceptsACompleteCandidate(t *testing.T) {
 		t.Fatalf("catalog fields differ: %v %v %v %v",
 			job.ContractType(), job.WorkModel(), job.Area(), job.Level())
 	}
-	if job.Salary() != c.Salary || job.Country() != c.Country || job.Language() != c.Language {
-		t.Fatal("salary, country or language differ")
+	if job.Salary() != c.Salary || !reflect.DeepEqual(job.Location(), c.Location) || job.Language() != c.Language {
+		t.Fatal("salary, location or language differ")
 	}
 	if !job.PublishedAt().Equal(c.PublishedAt) {
 		t.Fatalf("PublishedAt = %v", job.PublishedAt())
@@ -127,8 +127,7 @@ func TestNewJobRejectsAMissingField(t *testing.T) {
 		{"work model", func(c *domain.JobCandidate) { c.WorkModel = "" }, domain.ReasonWorkModelMissing},
 		{"area", func(c *domain.JobCandidate) { c.Area = "" }, domain.ReasonAreaMissing},
 		{"level", func(c *domain.JobCandidate) { c.Level = "" }, domain.ReasonLevelMissing},
-		{"salary", func(c *domain.JobCandidate) { c.Salary = domain.Salary{} }, domain.ReasonSalaryMissing},
-		{"country", func(c *domain.JobCandidate) { c.Country = domain.Country{} }, domain.ReasonCountryMissing},
+		{"location", func(c *domain.JobCandidate) { c.Location = domain.Location{} }, domain.ReasonCountryMissing},
 		{"language", func(c *domain.JobCandidate) { c.Language = domain.ContentLanguage{} }, domain.ReasonLanguageMissing},
 		{"published date", func(c *domain.JobCandidate) { c.PublishedAt = time.Time{} }, domain.ReasonPublishedDateMissing},
 	}
@@ -231,16 +230,36 @@ func TestRejectionReasons(t *testing.T) {
 	for _, want := range []domain.RejectionReason{
 		domain.ReasonLanguageBanned,
 		domain.ReasonLanguageWarning,
-		domain.ReasonSalaryMissing,
 		domain.ReasonCountryMissing,
 		domain.ReasonLanguageMissing,
+		domain.ReasonRemoteNotOpenToBrazil,
 	} {
 		if !seen[want] {
 			t.Fatalf("RejectionReasons lacks %q", want)
 		}
 	}
-	if domain.ReasonSalaryMissing != "salary-missing" {
-		t.Fatalf("ReasonSalaryMissing = %q", domain.ReasonSalaryMissing)
+}
+
+func TestNewJobAcceptsAJobWithoutASalary(t *testing.T) {
+	c := validCandidate(t)
+	c.Salary = domain.Salary{}
+	job, err := domain.NewJob(c)
+	if err != nil {
+		t.Fatalf("a job without a salary is accepted: %v", err)
+	}
+	if job.Salary().Kind() != domain.SalaryNone || job.Salary() != (domain.Salary{}) {
+		t.Fatalf("salary = %+v, want kind none and no figure", job.Salary())
+	}
+	if job.Fingerprint() == "" {
+		t.Fatal("the job has no fingerprint")
+	}
+}
+
+func TestNewJobKeepsTheKindOfItsSalary(t *testing.T) {
+	c := validCandidate(t)
+	job, err := domain.NewJob(c)
+	if err != nil || job.Salary().Kind() != domain.SalaryRange {
+		t.Fatalf("salary kind = %q, %v, want range", job.Salary().Kind(), err)
 	}
 }
 

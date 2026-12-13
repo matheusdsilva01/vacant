@@ -210,6 +210,116 @@ func TestNewFixedSalary(t *testing.T) {
 	assertReason(t, err, domain.ReasonSalaryPeriodMissing)
 }
 
+func salaryMoney(t *testing.T, currency string, amount int64) domain.Money {
+	t.Helper()
+	m, err := domain.NewMoney(amount, mustCurrency(t, currency))
+	if err != nil {
+		t.Fatalf("NewMoney(%d %s): %v", amount, currency, err)
+	}
+	return m
+}
+
+func TestSalaryKinds(t *testing.T) {
+	if got := names(domain.SalaryKinds()); !reflect.DeepEqual(got, []string{"fixed", "range", "none"}) {
+		t.Fatalf("SalaryKinds = %v, want fixed, range, none", got)
+	}
+}
+
+func TestSalaryKindIsComputedFromTheSalary(t *testing.T) {
+	usd := func(amount int64) domain.Money { return salaryMoney(t, "USD", amount) }
+	fixed, err := domain.NewFixedSalary(usd(8000), domain.PeriodHour)
+	if err != nil {
+		t.Fatalf("NewFixedSalary: %v", err)
+	}
+	span, err := domain.NewSalary(usd(900000), usd(1200000), domain.PeriodMonth)
+	if err != nil {
+		t.Fatalf("NewSalary: %v", err)
+	}
+	sameBounds, err := domain.NewSalary(usd(5000), usd(5000), domain.PeriodYear)
+	if err != nil {
+		t.Fatalf("NewSalary: %v", err)
+	}
+	tests := []struct {
+		name   string
+		salary domain.Salary
+		want   domain.SalaryKind
+	}{
+		{"one amount", fixed, domain.SalaryFixed},
+		{"a range", span, domain.SalaryRange},
+		{"a range with equal bounds", sameBounds, domain.SalaryFixed},
+		{"no salary", domain.Salary{}, domain.SalaryNone},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.salary.Kind(); got != tt.want {
+				t.Fatalf("Kind = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewOptionalSalaryKeepsAFigureThatHasACurrencyAndAPeriod(t *testing.T) {
+	brl := func(amount int64) domain.Money { return salaryMoney(t, "BRL", amount) }
+	s, err := domain.NewOptionalSalary(brl(900000), brl(1200000), domain.PeriodMonth)
+	if err != nil || s.Kind() != domain.SalaryRange || s.Min() != brl(900000) || s.Max() != brl(1200000) {
+		t.Fatalf("got %+v, %v, want the range kept", s, err)
+	}
+	s, err = domain.NewOptionalSalary(brl(700000), brl(700000), domain.PeriodMonth)
+	if err != nil || s.Kind() != domain.SalaryFixed {
+		t.Fatalf("got %+v, %v, want a fixed salary", s, err)
+	}
+}
+
+func TestNewOptionalSalaryTreatsAFigureWithoutCurrencyOrPeriodAsNone(t *testing.T) {
+	usd := salaryMoney(t, "USD", 12000000)
+	tests := []struct {
+		name   string
+		lower  domain.Money
+		upper  domain.Money
+		period domain.Period
+	}{
+		{"no currency", domain.Money{}, domain.Money{}, domain.PeriodMonth},
+		{"no currency on the upper bound", usd, domain.Money{}, domain.PeriodMonth},
+		{"no period", usd, usd, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := domain.NewOptionalSalary(tt.lower, tt.upper, tt.period)
+			if err != nil {
+				t.Fatalf("error = %v, want none", err)
+			}
+			if s != (domain.Salary{}) || s.Kind() != domain.SalaryNone {
+				t.Fatalf("got %+v, want no salary and no figure kept", s)
+			}
+		})
+	}
+}
+
+func TestNewOptionalSalaryStillRejectsAnInvalidFigure(t *testing.T) {
+	usd := func(amount int64) domain.Money { return salaryMoney(t, "USD", amount) }
+	eur := salaryMoney(t, "EUR", 100)
+	tests := []struct {
+		name   string
+		lower  domain.Money
+		upper  domain.Money
+		period domain.Period
+		reason domain.RejectionReason
+	}{
+		{"unknown period", usd(100), usd(200), "week", domain.ReasonSalaryPeriodUnknown},
+		{"minimum above maximum", usd(300), usd(200), domain.PeriodMonth, domain.ReasonSalaryRangeInvalid},
+		{"two currencies", usd(100), eur, domain.PeriodMonth, domain.ReasonSalaryRangeInvalid},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := domain.NewOptionalSalary(tt.lower, tt.upper, tt.period)
+			if s != (domain.Salary{}) {
+				t.Fatalf("got %+v, want the zero salary", s)
+			}
+			assertReason(t, err, tt.reason)
+		})
+	}
+}
+
 func TestMoneyAndSalaryHaveNoFloat(t *testing.T) {
 	var check func(reflect.Type)
 	check = func(typ reflect.Type) {

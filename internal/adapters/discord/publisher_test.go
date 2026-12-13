@@ -132,14 +132,14 @@ type publisherHarness struct {
 }
 
 func standardTags() map[string]string {
-	return map[string]string{"backend": "11", "remote": "12", "CLT": "13", "PJ": "14"}
+	return map[string]string{"backend": "11", "remote": "12", "employee": "13", "contractor": "14"}
 }
 
 func forumPost() app.Post {
 	return app.Post{
 		Title: "[senior] backend · Java — Acme",
 		Body:  "Company: Acme\nSummary: Build the API.",
-		Tags:  []string{"backend", "remote", "CLT"},
+		Tags:  []string{"backend", "remote", "employee"},
 	}
 }
 

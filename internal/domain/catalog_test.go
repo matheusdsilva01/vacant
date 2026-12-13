@@ -22,7 +22,8 @@ func TestCatalogsHoldExactlyTheValuesOfR002(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{"contract", names(domain.ContractTypes()), []string{"CLT", "PJ"}},
+		{"contract", names(domain.ContractTypes()), []string{"employee", "contractor", "internship"}},
+		{"region", names(domain.Regions()), []string{"latam"}},
 		{"model", names(domain.WorkModels()), []string{"remote", "hybrid", "onsite"}},
 		{"level", names(domain.Levels()), []string{"intern", "trainee", "junior", "mid", "senior", "specialist"}},
 		{"area", names(domain.Areas()), []string{
@@ -71,6 +72,26 @@ func TestParseAcceptsEveryValue(t *testing.T) {
 			t.Errorf("ParseWorkModel(%q) = %q, %v", v, got, err)
 		}
 	}
+	for _, v := range domain.Regions() {
+		if got, err := domain.ParseRegion(string(v)); err != nil || got != v {
+			t.Errorf("ParseRegion(%q) = %q, %v", v, got, err)
+		}
+	}
+}
+
+func TestRetiredContractTypesAreUnknown(t *testing.T) {
+	for _, old := range []string{"CLT", "PJ"} {
+		got, err := domain.ParseContractType(old)
+		if !errors.Is(err, domain.ErrUnknownCatalogValue) || got != "" {
+			t.Errorf("ParseContractType(%q) = %q, %v, want ErrUnknownCatalogValue", old, got, err)
+		}
+	}
+}
+
+func TestOnlyRegionsWithBrazilAreOpenToBrazil(t *testing.T) {
+	if !domain.RegionLatam.OpenToBrazil() {
+		t.Fatal("latam must be open to Brazil")
+	}
 }
 
 func TestParseUnknownValueNamesTheCatalog(t *testing.T) {
@@ -78,7 +99,8 @@ func TestParseUnknownValueNamesTheCatalog(t *testing.T) {
 	level, errLevel := domain.ParseLevel("nonsense")
 	contract, errContract := domain.ParseContractType("nonsense")
 	model, errModel := domain.ParseWorkModel("nonsense")
-	if area != "" || level != "" || contract != "" || model != "" {
+	region, errRegion := domain.ParseRegion("nonsense")
+	if area != "" || level != "" || contract != "" || model != "" || region != "" {
 		t.Fatal("a failed parse returned a value")
 	}
 	tests := []struct {
@@ -89,6 +111,7 @@ func TestParseUnknownValueNamesTheCatalog(t *testing.T) {
 		{"level", errLevel},
 		{"contract type", errContract},
 		{"work model", errModel},
+		{"region", errRegion},
 	}
 	for _, tt := range tests {
 		t.Run(tt.catalog, func(t *testing.T) {

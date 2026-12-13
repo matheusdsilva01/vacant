@@ -50,6 +50,10 @@ func candidateFor(t *testing.T, url string, languages ...domain.ProgrammingLangu
 	if err != nil {
 		t.Fatalf("NewCountry: %v", err)
 	}
+	scope, err := domain.CountriesScope(country)
+	if err != nil {
+		t.Fatalf("CountriesScope: %v", err)
+	}
 	language, err := domain.NewContentLanguage("pt-BR")
 	if err != nil {
 		t.Fatalf("NewContentLanguage: %v", err)
@@ -59,12 +63,12 @@ func candidateFor(t *testing.T, url string, languages ...domain.ProgrammingLangu
 		Company:        "Acme",
 		SourceName:     "fake",
 		SourceURL:      url,
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,
 		Salary:         salary,
-		Country:        country,
+		Location:       domain.RemoteLocation(scope),
 		Language:       language,
 		StackLanguages: languages,
 		PublishedAt:    time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
@@ -225,7 +229,7 @@ func TestCollectJobsRecordsTheReasonOfARejectedCandidate(t *testing.T) {
 	missing := "https://jobs.example/missing-country"
 	banned := "https://jobs.example/banned"
 	missingCountry := candidateFor(t, missing, domain.LanguageGo)
-	missingCountry.Country = domain.Country{}
+	missingCountry.Location = domain.Location{}
 	candidates := map[string]app.Candidate{
 		missing: missingCountry,
 		banned:  candidateFor(t, banned, domain.LanguagePython),

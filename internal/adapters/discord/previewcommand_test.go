@@ -59,7 +59,7 @@ func TestPreviewCommandRepliesWithTheTitleBodyAndTagsOfTheSample(t *testing.T) {
 	if reply.Values["title"] != "[senior] backend · Java, Go — Acme" {
 		t.Fatalf("title = %q, want the sample title", reply.Values["title"])
 	}
-	if reply.Values["tags"] != "T-backend, T-remote, T-CLT" {
+	if reply.Values["tags"] != "T-backend, T-remote, T-employee" {
 		t.Fatalf("tags = %q, want the sample tags", reply.Values["tags"])
 	}
 	if !strings.HasPrefix(reply.Values["body"], "Company: Acme\n") {
@@ -91,7 +91,7 @@ func TestAMaintainerGetsOneEphemeralPreviewAndNothingElseHappens(t *testing.T) {
 	}
 
 	text := h.recorder.replyText(t)
-	for _, want := range []string{"Preview only.", "[senior] backend · Java, Go — Acme", "Tags: T-backend, T-remote, T-CLT", "Apply link: https://jobs.example/sample/apply"} {
+	for _, want := range []string{"Preview only.", "[senior] backend · Java, Go — Acme", "Tags: T-backend, T-remote, T-employee", "Apply link: https://jobs.example/sample/apply"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply %q does not contain %q", text, want)
 		}

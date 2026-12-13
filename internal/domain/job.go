@@ -22,7 +22,6 @@ const (
 	ReasonWorkModelMissing     RejectionReason = "work-model-missing"
 	ReasonAreaMissing          RejectionReason = "area-missing"
 	ReasonLevelMissing         RejectionReason = "level-missing"
-	ReasonSalaryMissing        RejectionReason = "salary-missing"
 	ReasonPublishedDateMissing RejectionReason = "published-date-missing"
 	ReasonTitleTooLong         RejectionReason = "title-too-long"
 	ReasonCompanyTooLong       RejectionReason = "company-too-long"
@@ -44,7 +43,6 @@ func RejectionReasons() []RejectionReason {
 		ReasonWorkModelMissing,
 		ReasonAreaMissing,
 		ReasonLevelMissing,
-		ReasonSalaryMissing,
 		ReasonSalaryCurrencyMissing,
 		ReasonSalaryCurrencyUnknown,
 		ReasonSalaryAmountNegative,
@@ -53,6 +51,7 @@ func RejectionReasons() []RejectionReason {
 		ReasonSalaryPeriodUnknown,
 		ReasonCountryMissing,
 		ReasonCountryUnknown,
+		ReasonRemoteNotOpenToBrazil,
 		ReasonLanguageMissing,
 		ReasonContentLanguageUnknown,
 		ReasonPublishedDateMissing,
@@ -90,7 +89,7 @@ type JobCandidate struct {
 	Area           Area
 	Level          Level
 	Salary         Salary
-	Country        Country
+	Location       Location
 	Language       ContentLanguage
 	StackLanguages []ProgrammingLanguage
 	PublishedAt    time.Time
@@ -108,7 +107,7 @@ type Job struct {
 	area           Area
 	level          Level
 	salary         Salary
-	country        Country
+	location       Location
 	language       ContentLanguage
 	stackLanguages []ProgrammingLanguage
 	publishedAt    time.Time
@@ -120,6 +119,9 @@ func NewJob(c JobCandidate) (Job, error) {
 		return Job{}, err
 	}
 	if err := checkCatalogs(c); err != nil {
+		return Job{}, err
+	}
+	if err := checkLocation(c.WorkModel, c.Location); err != nil {
 		return Job{}, err
 	}
 	sourceURL := asciiLink(strings.TrimSpace(c.SourceURL))
@@ -146,7 +148,7 @@ func NewJob(c JobCandidate) (Job, error) {
 		area:           c.Area,
 		level:          c.Level,
 		salary:         c.Salary,
-		country:        c.Country,
+		location:       c.Location,
 		language:       c.Language,
 		stackLanguages: OrderLanguages(c.StackLanguages),
 		publishedAt:    c.PublishedAt,
@@ -178,8 +180,7 @@ func checkRequired(c JobCandidate) error {
 		{c.WorkModel == "", ReasonWorkModelMissing},
 		{c.Area == "", ReasonAreaMissing},
 		{c.Level == "", ReasonLevelMissing},
-		{c.Salary == Salary{}, ReasonSalaryMissing},
-		{c.Country == Country{}, ReasonCountryMissing},
+		{c.Location.IsZero(), ReasonCountryMissing},
 		{c.Language == ContentLanguage{}, ReasonLanguageMissing},
 		{c.PublishedAt.IsZero(), ReasonPublishedDateMissing},
 	}
@@ -236,7 +237,7 @@ func (j Job) Level() Level { return j.level }
 
 func (j Job) Salary() Salary { return j.salary }
 
-func (j Job) Country() Country { return j.country }
+func (j Job) Location() Location { return j.location }
 
 func (j Job) Language() ContentLanguage { return j.language }
 

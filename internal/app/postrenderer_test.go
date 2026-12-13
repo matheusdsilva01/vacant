@@ -85,17 +85,39 @@ func salaryOf(t *testing.T, code string, lower, upper int64, period domain.Perio
 	return salary
 }
 
-func countryAndLanguage(t *testing.T, country, tag string) (domain.Country, domain.ContentLanguage) {
+func countryLocation(t *testing.T, code string) domain.Location {
 	t.Helper()
-	c, err := domain.NewCountry(country)
+	c, err := domain.NewCountry(code)
 	if err != nil {
 		t.Fatalf("NewCountry: %v", err)
 	}
+	return domain.CountryLocation(c)
+}
+
+func remoteIn(t *testing.T, codes ...string) domain.Location {
+	t.Helper()
+	countries := make([]domain.Country, len(codes))
+	for i, code := range codes {
+		c, err := domain.NewCountry(code)
+		if err != nil {
+			t.Fatalf("NewCountry: %v", err)
+		}
+		countries[i] = c
+	}
+	scope, err := domain.CountriesScope(countries...)
+	if err != nil {
+		t.Fatalf("CountriesScope: %v", err)
+	}
+	return domain.RemoteLocation(scope)
+}
+
+func languageOf(t *testing.T, tag string) domain.ContentLanguage {
+	t.Helper()
 	l, err := domain.NewContentLanguage(tag)
 	if err != nil {
 		t.Fatalf("NewContentLanguage: %v", err)
 	}
-	return c, l
+	return l
 }
 
 func jobWith(t *testing.T, mutate func(c *domain.JobCandidate)) domain.Job {
@@ -134,9 +156,9 @@ func goldenJobs() []goldenJob {
 			name: "post_backend_senior_brl",
 			mutate: func(t *testing.T, c *domain.JobCandidate) {
 				c.Company, c.Level, c.Area = "Acme", domain.LevelSenior, domain.AreaBackend
-				c.ContractType, c.WorkModel = domain.ContractCLT, domain.WorkModelRemote
+				c.ContractType, c.WorkModel = domain.ContractEmployee, domain.WorkModelRemote
 				c.Salary = salaryOf(t, "BRL", 900000, 1200000, domain.PeriodMonth)
-				c.Country, c.Language = countryAndLanguage(t, "BR", "pt-BR")
+				c.Location, c.Language = remoteIn(t, "BR"), languageOf(t, "pt-BR")
 				c.StackLanguages = []domain.ProgrammingLanguage{domain.LanguagePHP, domain.LanguageJava}
 				c.SourceName, c.SourceURL = "tabnews", "https://jobs.example/jobs/1"
 				c.ApplyLink = "https://jobs.example/apply/1"
@@ -152,9 +174,9 @@ func goldenJobs() []goldenJob {
 			name: "post_frontend_junior_usd",
 			mutate: func(t *testing.T, c *domain.JobCandidate) {
 				c.Company, c.Level, c.Area = "Globex", domain.LevelJunior, domain.AreaFrontend
-				c.ContractType, c.WorkModel = domain.ContractPJ, domain.WorkModelRemote
+				c.ContractType, c.WorkModel = domain.ContractContractor, domain.WorkModelRemote
 				c.Salary = salaryOf(t, "USD", 5000, 5000, domain.PeriodHour)
-				c.Country, c.Language = countryAndLanguage(t, "US", "en-US")
+				c.Location, c.Language = domain.RemoteLocation(domain.WorldwideScope()), languageOf(t, "en-US")
 				c.StackLanguages = []domain.ProgrammingLanguage{domain.LanguageJavaScript, domain.LanguageTypeScript}
 				c.SourceName, c.SourceURL = "github", "https://jobs.example/gh/7"
 				c.ApplyLink, c.Summary = "", ""
@@ -165,9 +187,9 @@ func goldenJobs() []goldenJob {
 			name: "post_mobile_mid_eur",
 			mutate: func(t *testing.T, c *domain.JobCandidate) {
 				c.Company, c.Level, c.Area = "Initech", domain.LevelMid, domain.AreaMobile
-				c.ContractType, c.WorkModel = domain.ContractCLT, domain.WorkModelHybrid
+				c.ContractType, c.WorkModel = domain.ContractEmployee, domain.WorkModelHybrid
 				c.Salary = salaryOf(t, "EUR", 4500000, 6000000, domain.PeriodYear)
-				c.Country, c.Language = countryAndLanguage(t, "DE", "de")
+				c.Location, c.Language = countryLocation(t, "DE"), languageOf(t, "de")
 				c.StackLanguages = []domain.ProgrammingLanguage{domain.LanguageKotlin, domain.LanguageJava}
 				c.SourceName, c.SourceURL = "gitlab", "https://jobs.example/gl/3"
 				c.ApplyLink = "https://jobs.example/gl/3/apply"
@@ -179,9 +201,9 @@ func goldenJobs() []goldenJob {
 			name: "post_devops_specialist_jpy",
 			mutate: func(t *testing.T, c *domain.JobCandidate) {
 				c.Company, c.Level, c.Area = "Umbrella", domain.LevelSpecialist, domain.AreaDevops
-				c.ContractType, c.WorkModel = domain.ContractPJ, domain.WorkModelOnsite
+				c.ContractType, c.WorkModel = domain.ContractContractor, domain.WorkModelOnsite
 				c.Salary = salaryOf(t, "JPY", 600000, 900000, domain.PeriodMonth)
-				c.Country, c.Language = countryAndLanguage(t, "JP", "ja")
+				c.Location, c.Language = countryLocation(t, "JP"), languageOf(t, "ja")
 				c.StackLanguages = nil
 				c.SourceName, c.SourceURL = "apinfo", "https://jobs.example/ap/9"
 				c.ApplyLink, c.Summary = "", ""
@@ -192,9 +214,9 @@ func goldenJobs() []goldenJob {
 			name: "post_security_trainee_kwd",
 			mutate: func(t *testing.T, c *domain.JobCandidate) {
 				c.Company, c.Level, c.Area = "Wayne", domain.LevelTrainee, domain.AreaSecurity
-				c.ContractType, c.WorkModel = domain.ContractCLT, domain.WorkModelRemote
+				c.ContractType, c.WorkModel = domain.ContractEmployee, domain.WorkModelRemote
 				c.Salary = salaryOf(t, "KWD", 1500500, 1500500, domain.PeriodMonth)
-				c.Country, c.Language = countryAndLanguage(t, "KW", "ar")
+				c.Location, c.Language = remoteIn(t, "KW", "BR"), languageOf(t, "ar")
 				c.StackLanguages = []domain.ProgrammingLanguage{
 					domain.LanguageGo, domain.LanguageCPP, domain.LanguageC, domain.LanguageRust,
 				}
@@ -424,7 +446,8 @@ func maximumJob(t *testing.T) (domain.Job, domain.LanguageEvaluation) {
 		c.ApplyLink = link("https://jobs.example/apply/", domain.MaxApplyLinkLength)
 		c.Summary = strings.Repeat("M", domain.MaxSummaryLength)
 		c.Level, c.Area = domain.LevelSpecialist, domain.AreaSoftwareEngineer
-		c.ContractType, c.WorkModel = domain.ContractCLT, domain.WorkModelHybrid
+		c.ContractType, c.WorkModel = domain.ContractEmployee, domain.WorkModelHybrid
+		c.Location = countryLocation(t, "BR")
 		c.Salary = salaryOf(t, "USD", 9223372036854775806, 9223372036854775807, domain.PeriodMonth)
 		c.StackLanguages = domain.ProgrammingLanguages()
 	})

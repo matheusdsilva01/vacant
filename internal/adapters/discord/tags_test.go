@@ -142,7 +142,7 @@ func TestForumTagsAddKeepsTheExistingTagsWithTheirIdentity(t *testing.T) {
 	server := newTagServer(existing, tagRecord{ID: "12", Name: "backend"})
 	tags := newForumTags(t, server)
 
-	if err := tags.AddTags(t.Context(), []string{"remote", "CLT"}); err != nil {
+	if err := tags.AddTags(t.Context(), []string{"remote", "employee"}); err != nil {
 		t.Fatalf("AddTags: %v", err)
 	}
 
@@ -161,12 +161,12 @@ func TestForumTagsAddKeepsTheExistingTagsWithTheirIdentity(t *testing.T) {
 			t.Fatalf("new tag %q sent with id %q, want none", added.Name, added.ID)
 		}
 	}
-	if got, want := server.names(), []string{"legacy", "backend", "remote", "CLT"}; !slices.Equal(got, want) {
+	if got, want := server.names(), []string{"legacy", "backend", "remote", "employee"}; !slices.Equal(got, want) {
 		t.Fatalf("forum tags = %v, want %v", got, want)
 	}
 }
 
-func TestSyncTagsOnTheDiscordForumLeavesNineteenTagsAfterTwoRuns(t *testing.T) {
+func TestSyncTagsOnTheDiscordForumLeavesTwentyTagsAfterTwoRuns(t *testing.T) {
 	server := newTagServer()
 	useCase := syncTagsFor(t, newForumTags(t, server))
 
@@ -179,11 +179,11 @@ func TestSyncTagsOnTheDiscordForumLeavesNineteenTagsAfterTwoRuns(t *testing.T) {
 		t.Fatalf("second Run: %v", err)
 	}
 
-	if got := server.names(); len(got) != 19 {
-		t.Fatalf("forum has %d tags, want 19: %v", len(got), got)
+	if got := server.names(); len(got) != 20 {
+		t.Fatalf("forum has %d tags, want 20: %v", len(got), got)
 	}
-	if len(first.Created) != 19 || len(second.Created) != 0 {
-		t.Fatalf("created %d then %d tags, want 19 then 0", len(first.Created), len(second.Created))
+	if len(first.Created) != 20 || len(second.Created) != 0 {
+		t.Fatalf("created %d then %d tags, want 20 then 0", len(first.Created), len(second.Created))
 	}
 	if n := server.patchCount(); n != 1 {
 		t.Fatalf("forum was updated %d times, want 1", n)

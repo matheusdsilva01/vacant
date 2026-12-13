@@ -1,8 +1,11 @@
 # Catalogs of R-002 (protected). The Go enums in internal/domain must match
 # these lists; a parity test fails when one side has a value the other lacks.
 contract_types:
-  - CLT
-  - PJ
+  - employee
+  - contractor
+  - internship
+regions:
+  - latam
 work_models:
   - remote
   - hybrid

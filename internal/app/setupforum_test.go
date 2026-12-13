@@ -21,8 +21,8 @@ func TestSetupForumCreatesTheTagsInAFreshForum(t *testing.T) {
 	if len(report.Missing) != 0 {
 		t.Fatalf("missing = %v, want none", report.Missing)
 	}
-	if len(report.Tags.Created) != 19 || len(forum.TagNames()) != 19 {
-		t.Fatalf("created %d, forum has %d, want 19 and 19", len(report.Tags.Created), len(forum.TagNames()))
+	if len(report.Tags.Created) != 20 || len(forum.TagNames()) != 20 {
+		t.Fatalf("created %d, forum has %d, want 20 and 20", len(report.Tags.Created), len(forum.TagNames()))
 	}
 }
 
@@ -30,8 +30,8 @@ func TestSetupForumRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
 	setup := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum))
 	first, err := setup.Run(t.Context())
-	if err != nil || len(first.Tags.Created) != 19 {
-		t.Fatalf("first Run = %+v, %v; want 19 tags created", first, err)
+	if err != nil || len(first.Tags.Created) != 20 {
+		t.Fatalf("first Run = %+v, %v; want 20 tags created", first, err)
 	}
 
 	second, err := setup.Run(t.Context())
@@ -42,8 +42,8 @@ func TestSetupForumRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 	if len(second.Tags.Created) != 0 {
 		t.Fatalf("second run created %v, want none", second.Tags.Created)
 	}
-	if forum.AddCalls() != 1 || len(forum.TagNames()) != 19 {
-		t.Fatalf("AddTags called %d times and forum has %d tags, want 1 and 19", forum.AddCalls(), len(forum.TagNames()))
+	if forum.AddCalls() != 1 || len(forum.TagNames()) != 20 {
+		t.Fatalf("AddTags called %d times and forum has %d tags, want 1 and 20", forum.AddCalls(), len(forum.TagNames()))
 	}
 }
 
@@ -64,16 +64,17 @@ func TestSetupForumListsEveryMissingPermissionAndChangesNothing(t *testing.T) {
 	}
 }
 
-func TestSetupForumKeepsAndReportsTheExtraTags(t *testing.T) {
+func TestSetupForumNamesTheExtraTagBecauseTheCatalogFillsTheForum(t *testing.T) {
 	forum := testkit.NewFakeTagForum("legacy")
 
 	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum)).Run(t.Context())
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
 
-	if !slices.Equal(report.Tags.Extra, []string{"legacy"}) {
-		t.Fatalf("extra = %v, want [legacy]", report.Tags.Extra)
+	var tooMany *app.TooManyTagsError
+	if !errors.As(err, &tooMany) || !slices.Equal(tooMany.Extra, []string{"legacy"}) {
+		t.Fatalf("Run error = %v, want a TooManyTagsError naming legacy", err)
+	}
+	if len(report.Tags.Created) != 0 {
+		t.Fatalf("created %v, want no tag", report.Tags.Created)
 	}
 }
 

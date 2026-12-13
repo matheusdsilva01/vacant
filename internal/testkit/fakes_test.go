@@ -32,6 +32,10 @@ func newJob(t *testing.T) domain.Job {
 	if err != nil {
 		t.Fatalf("NewCountry: %v", err)
 	}
+	scope, err := domain.CountriesScope(country)
+	if err != nil {
+		t.Fatalf("CountriesScope: %v", err)
+	}
 	language, err := domain.NewContentLanguage("pt-BR")
 	if err != nil {
 		t.Fatalf("NewContentLanguage: %v", err)
@@ -41,12 +45,12 @@ func newJob(t *testing.T) domain.Job {
 		Company:      "Acme",
 		SourceName:   "fake",
 		SourceURL:    "https://jobs.example/1",
-		ContractType: domain.ContractCLT,
+		ContractType: domain.ContractEmployee,
 		WorkModel:    domain.WorkModelRemote,
 		Area:         domain.AreaBackend,
 		Level:        domain.LevelSenior,
 		Salary:       salary,
-		Country:      country,
+		Location:     domain.RemoteLocation(scope),
 		Language:     language,
 		PublishedAt:  time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
 	})

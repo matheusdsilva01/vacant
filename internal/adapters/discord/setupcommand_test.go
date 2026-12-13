@@ -43,11 +43,11 @@ func TestSetupCommandSummarizesTheTagsItCreatedInAFreshForum(t *testing.T) {
 	if reply.Key != discord.MessageSetupDone {
 		t.Fatalf("reply key = %q, want %q", reply.Key, discord.MessageSetupDone)
 	}
-	if reply.Values["created"] != "19" || reply.Values["total"] != "19" {
-		t.Fatalf("values = %v, want 19 created of 19", reply.Values)
+	if reply.Values["created"] != "20" || reply.Values["total"] != "20" {
+		t.Fatalf("values = %v, want 20 created of 20", reply.Values)
 	}
-	if len(forum.TagNames()) != 19 {
-		t.Fatalf("forum has %d tags, want 19", len(forum.TagNames()))
+	if len(forum.TagNames()) != 20 {
+		t.Fatalf("forum has %d tags, want 20", len(forum.TagNames()))
 	}
 }
 
@@ -55,8 +55,8 @@ func TestSetupCommandRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 	forum := testkit.NewFakeTagForum()
 	command := setupCommandFor(t, testkit.NewFakeForumInspector(), forum)
 	first, err := command.Handler(t.Context(), discord.Call{})
-	if err != nil || first.Values["created"] != "19" {
-		t.Fatalf("first Handler = %+v, %v; want 19 created", first, err)
+	if err != nil || first.Values["created"] != "20" {
+		t.Fatalf("first Handler = %+v, %v; want 20 created", first, err)
 	}
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
@@ -64,8 +64,8 @@ func TestSetupCommandRunTwiceChangesNothingTheSecondTime(t *testing.T) {
 		t.Fatalf("second Handler: %v", err)
 	}
 
-	if reply.Values["created"] != "0" || forum.AddCalls() != 1 || len(forum.TagNames()) != 19 {
-		t.Fatalf("second run = %v, %d adds, %d tags; want 0 created, 1 add, 19 tags",
+	if reply.Values["created"] != "0" || forum.AddCalls() != 1 || len(forum.TagNames()) != 20 {
+		t.Fatalf("second run = %v, %d adds, %d tags; want 0 created, 1 add, 20 tags",
 			reply.Values, forum.AddCalls(), len(forum.TagNames()))
 	}
 }
@@ -87,19 +87,20 @@ func TestSetupCommandListsEveryMissingPermission(t *testing.T) {
 	}
 }
 
-func TestSetupCommandReportsTheExtraTagsItKept(t *testing.T) {
-	command := setupCommandFor(t, testkit.NewFakeForumInspector(), testkit.NewFakeTagForum("legacy"))
+func TestSetupCommandNamesASingleExtraTagBecauseTheCatalogFillsTheForum(t *testing.T) {
+	forum := testkit.NewFakeTagForum("legacy")
+	command := setupCommandFor(t, testkit.NewFakeForumInspector(), forum)
 
 	reply, err := command.Handler(t.Context(), discord.Call{})
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}
 
-	if reply.Key != discord.MessageSetupDoneExtra || reply.Values["extra"] != "legacy" {
-		t.Fatalf("reply = %+v, want the extra tags named", reply)
+	if reply.Key != discord.MessageSetupTooMany || reply.Values["extra"] != "legacy" {
+		t.Fatalf("reply = %+v, want the extra tag named", reply)
 	}
-	if reply.Values["created"] != "19" {
-		t.Fatalf("created = %q, want 19", reply.Values["created"])
+	if forum.AddCalls() != 0 {
+		t.Fatalf("AddTags called %d times, want 0", forum.AddCalls())
 	}
 }
 

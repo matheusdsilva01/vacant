@@ -28,8 +28,8 @@ func TestEveryConfiguredLocaleLoadsABundleThatBuildsTheRendererAndTheTags(t *tes
 				t.Fatalf("NewPostRenderer = %+v, %v; want a renderer", renderer, err)
 			}
 			names, err := app.NewTagNames(messages)
-			if err != nil || len(names.All()) != 19 {
-				t.Fatalf("NewTagNames = %+v, %v; want 19 names", names, err)
+			if err != nil || len(names.All()) != 20 {
+				t.Fatalf("NewTagNames = %+v, %v; want 20 names", names, err)
 			}
 			for _, key := range []string{discord.MessageRefused, discord.MessageSetupDone, discord.MessagePreviewDone} {
 				if messages[key] == "" {
