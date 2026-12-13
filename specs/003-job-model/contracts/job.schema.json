@@ -34,7 +34,7 @@
       "pattern": "^https?://[\\x21-\\x7e]+$"
     },
     "summary": { "type": "string", "maxLength": 300 },
-    "contract_type": { "enum": ["CLT", "PJ"] },
+    "contract_type": { "enum": ["employee", "contractor", "internship"] },
     "work_model": { "enum": ["remote", "hybrid", "onsite"] },
     "area": {
       "enum": [

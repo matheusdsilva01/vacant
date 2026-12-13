@@ -52,9 +52,16 @@ const (
 type ContractType string
 
 const (
-	ContractCLT ContractType = "CLT"
-	ContractPJ  ContractType = "PJ"
+	ContractEmployee   ContractType = "employee"
+	ContractContractor ContractType = "contractor"
+	ContractInternship ContractType = "internship"
 )
+
+type Region string
+
+const RegionLatam Region = "latam"
+
+func (r Region) OpenToBrazil() bool { return r == RegionLatam }
 
 type WorkModel string
 
@@ -80,7 +87,11 @@ func Levels() []Level {
 }
 
 func ContractTypes() []ContractType {
-	return []ContractType{ContractCLT, ContractPJ}
+	return []ContractType{ContractEmployee, ContractContractor, ContractInternship}
+}
+
+func Regions() []Region {
+	return []Region{RegionLatam}
 }
 
 func WorkModels() []WorkModel {
@@ -110,4 +121,8 @@ func ParseContractType(s string) (ContractType, error) {
 
 func ParseWorkModel(s string) (WorkModel, error) {
 	return parseCatalog("work model", WorkModels(), s)
+}
+
+func ParseRegion(s string) (Region, error) {
+	return parseCatalog("region", Regions(), s)
 }

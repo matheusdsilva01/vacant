@@ -10,8 +10,8 @@ import (
 func TestTagMessagesHoldADisplayNameForEveryTagKey(t *testing.T) {
 	messages := testkit.TagMessages()
 
-	if len(messages) != 19 {
-		t.Fatalf("%d messages, want 19", len(messages))
+	if len(messages) != 20 {
+		t.Fatalf("%d messages, want 20", len(messages))
 	}
 	for _, key := range app.TagMessageKeys() {
 		if messages[key] == "" {

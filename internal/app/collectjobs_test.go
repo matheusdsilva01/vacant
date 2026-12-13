@@ -59,7 +59,7 @@ func candidateFor(t *testing.T, url string, languages ...domain.ProgrammingLangu
 		Company:        "Acme",
 		SourceName:     "fake",
 		SourceURL:      url,
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,

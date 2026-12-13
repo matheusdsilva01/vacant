@@ -20,7 +20,9 @@ func goCatalogs() map[string][]string {
 		return out
 	}
 	a, l, c, m := domain.Areas(), domain.Levels(), domain.ContractTypes(), domain.WorkModels()
+	r := domain.Regions()
 	return map[string][]string{
+		"regions":        conv(len(r), func(i int) string { return string(r[i]) }),
 		"areas":          conv(len(a), func(i int) string { return string(a[i]) }),
 		"levels":         conv(len(l), func(i int) string { return string(l[i]) }),
 		"contract_types": conv(len(c), func(i int) string { return string(c[i]) }),

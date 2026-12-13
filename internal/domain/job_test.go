@@ -56,7 +56,7 @@ func validCandidate(t *testing.T) domain.JobCandidate {
 		Company:        "Acme",
 		SourceName:     "tabnews",
 		SourceURL:      "https://jobs.example/jobs/1?utm_source=feed",
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,

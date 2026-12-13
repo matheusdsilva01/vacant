@@ -29,7 +29,7 @@ func TestPreviewPostSampleKeepsTheLimitsOfTheTemplate(t *testing.T) {
 		t.Fatalf("title has %d units and body %d, want at most %d and %d",
 			units(post.Title), units(post.Body), maxTitleUnits, maxBodyUnits)
 	}
-	if want := []string{"T-backend", "T-remote", "T-CLT"}; !slices.Equal(post.Tags, want) {
+	if want := []string{"T-backend", "T-remote", "T-employee"}; !slices.Equal(post.Tags, want) {
 		t.Fatalf("tags = %v, want %v", post.Tags, want)
 	}
 }

@@ -25,10 +25,10 @@ func syncTagsFor(t *testing.T, forum app.TagForum) *app.SyncTags {
 	return app.NewSyncTags(forum, tagNamesFor(t, testkit.TagMessages()))
 }
 
-func TestTagMessageKeysAreTheNineteenDistinctKeysUnderPostTag(t *testing.T) {
+func TestTagMessageKeysAreTheTwentyDistinctKeysUnderPostTag(t *testing.T) {
 	keys := app.TagMessageKeys()
-	if len(keys) != 19 {
-		t.Fatalf("%d keys, want 19", len(keys))
+	if len(keys) != 20 {
+		t.Fatalf("%d keys, want 20", len(keys))
 	}
 	seen := map[string]bool{}
 	for _, key := range keys {
@@ -37,7 +37,7 @@ func TestTagMessageKeysAreTheNineteenDistinctKeysUnderPostTag(t *testing.T) {
 		}
 		seen[key] = true
 	}
-	for _, want := range []string{"post.tag.area.infra-sre", "post.tag.work_model.remote", "post.tag.contract.CLT"} {
+	for _, want := range []string{"post.tag.area.infra-sre", "post.tag.work_model.remote", "post.tag.contract.employee"} {
 		if !seen[want] {
 			t.Errorf("keys lack %q", want)
 		}
@@ -67,19 +67,19 @@ func TestTagNamesOfAJobAreTheDisplayNamesOfItsAreaWorkModelAndContract(t *testin
 	messages := testkit.TagMessages()
 	messages["post.tag.area.backend"] = "Back-end"
 	messages["post.tag.work_model.remote"] = "Remoto"
-	messages["post.tag.contract.CLT"] = "CLT (emprego)"
+	messages["post.tag.contract.employee"] = "Empregado"
 	job := jobWith(t, func(c *domain.JobCandidate) {
-		c.Area, c.WorkModel, c.ContractType = domain.AreaBackend, domain.WorkModelRemote, domain.ContractCLT
+		c.Area, c.WorkModel, c.ContractType = domain.AreaBackend, domain.WorkModelRemote, domain.ContractEmployee
 	})
 
 	got := tagNamesFor(t, messages).Of(job)
 
-	if want := []string{"Back-end", "Remoto", "CLT (emprego)"}; !slices.Equal(got, want) {
+	if want := []string{"Back-end", "Remoto", "Empregado"}; !slices.Equal(got, want) {
 		t.Fatalf("tags = %v, want %v", got, want)
 	}
 }
 
-func TestTagNamesAllAreTheNineteenDisplayNamesInCatalogOrder(t *testing.T) {
+func TestTagNamesAllAreTheTwentyDisplayNamesInCatalogOrder(t *testing.T) {
 	messages := testkit.TagMessages()
 	got := tagNamesFor(t, messages).All()
 
@@ -87,7 +87,7 @@ func TestTagNamesAllAreTheNineteenDisplayNamesInCatalogOrder(t *testing.T) {
 	for _, key := range app.TagMessageKeys() {
 		want = append(want, messages[key])
 	}
-	if len(got) != 19 || !slices.Equal(got, want) {
+	if len(got) != 20 || !slices.Equal(got, want) {
 		t.Fatalf("names = %v, want %v", got, want)
 	}
 }
@@ -106,8 +106,8 @@ func TestRenderedTagsAreAmongTheNamesSyncTagsCreates(t *testing.T) {
 	messages := englishMessages()
 	forum := testkit.NewFakeTagForum()
 	report, err := app.NewSyncTags(forum, tagNamesFor(t, messages)).Run(t.Context())
-	if err != nil || len(report.Created) != 19 {
-		t.Fatalf("Run = %+v, %v; want 19 tags created", report, err)
+	if err != nil || len(report.Created) != 20 {
+		t.Fatalf("Run = %+v, %v; want 20 tags created", report, err)
 	}
 	renderer := rendererFor(t, messages)
 	for _, g := range goldenJobs() {

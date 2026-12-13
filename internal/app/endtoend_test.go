@@ -60,7 +60,7 @@ func mixedJobs(t *testing.T) ([]app.RawJob, map[string]app.Candidate) {
 	devops := candidateFor(t, urlDevops, domain.LanguageGo)
 	devops.Company, devops.Area, devops.Level = "Beta", domain.AreaDevops, domain.LevelMid
 	devops.Summary = "Keep the delivery pipeline healthy."
-	devops.WorkModel, devops.ContractType = domain.WorkModelHybrid, domain.ContractPJ
+	devops.WorkModel, devops.ContractType = domain.WorkModelHybrid, domain.ContractContractor
 	banned := candidateFor(t, urlBanned, domain.LanguagePHP)
 	raws := []app.RawJob{rawAt(urlBackend), rawAt(urlDevops), rawAt(urlBanned)}
 	return raws, map[string]app.Candidate{urlBackend: backend, urlDevops: devops, urlBanned: banned}

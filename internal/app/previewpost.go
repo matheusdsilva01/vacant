@@ -55,7 +55,7 @@ func sampleJob() (domain.Job, error) {
 		SourceURL:      "https://jobs.example/sample",
 		ApplyLink:      "https://jobs.example/sample/apply",
 		Summary:        "Build and run the payments API.",
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,

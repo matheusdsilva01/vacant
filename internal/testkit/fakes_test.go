@@ -41,7 +41,7 @@ func newJob(t *testing.T) domain.Job {
 		Company:      "Acme",
 		SourceName:   "fake",
 		SourceURL:    "https://jobs.example/1",
-		ContractType: domain.ContractCLT,
+		ContractType: domain.ContractEmployee,
 		WorkModel:    domain.WorkModelRemote,
 		Area:         domain.AreaBackend,
 		Level:        domain.LevelSenior,

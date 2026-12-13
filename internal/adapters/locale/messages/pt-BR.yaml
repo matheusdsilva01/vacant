@@ -27,8 +27,9 @@ post.tag.area.software-engineer: Eng. de software
 post.tag.work_model.remote: Remoto
 post.tag.work_model.hybrid: Híbrido
 post.tag.work_model.onsite: Presencial
-post.tag.contract.CLT: CLT
-post.tag.contract.PJ: PJ
+post.tag.contract.employee: Empregado
+post.tag.contract.contractor: Contratado
+post.tag.contract.internship: Estágio
 command.root.description: Administrar o Vacant
 command.refused: Só quem tem o cargo de mantenedor pode usar este comando.
 command.unknown: Este comando não existe.

@@ -102,7 +102,7 @@ func completeCandidate(t *testing.T) domain.JobCandidate {
 		Company:        "Acme",
 		SourceName:     "fake",
 		SourceURL:      "https://jobs.example/1",
-		ContractType:   domain.ContractCLT,
+		ContractType:   domain.ContractEmployee,
 		WorkModel:      domain.WorkModelRemote,
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,
@@ -421,7 +421,7 @@ func TestTagNameCheckAcceptsTwentyUnitsAndNamesTheKeyAndLocaleAboveThat(t *testi
 	for label, tc := range cases {
 		t.Run(label, func(t *testing.T) {
 			bundle := completeTagBundle()
-			bundle["post.tag.contract.PJ"] = tc.name
+			bundle["post.tag.contract.contractor"] = tc.name
 			problems := tagNameProblems("pt-BR", bundle)
 			if !tc.problem {
 				if len(problems) != 0 {
@@ -430,8 +430,8 @@ func TestTagNameCheckAcceptsTwentyUnitsAndNamesTheKeyAndLocaleAboveThat(t *testi
 				return
 			}
 			if len(problems) != 1 ||
-				!strings.Contains(problems[0], "pt-BR") || !strings.Contains(problems[0], "post.tag.contract.PJ") {
-				t.Fatalf("problems = %v, want one naming pt-BR and post.tag.contract.PJ", problems)
+				!strings.Contains(problems[0], "pt-BR") || !strings.Contains(problems[0], "post.tag.contract.contractor") {
+				t.Fatalf("problems = %v, want one naming pt-BR and post.tag.contract.contractor", problems)
 			}
 		})
 	}
