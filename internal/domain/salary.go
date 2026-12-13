@@ -139,6 +139,36 @@ func NewFixedSalary(amount Money, period Period) (Salary, error) {
 	return NewSalary(amount, amount, period)
 }
 
+func NewOptionalSalary(lower, upper Money, period Period) (Salary, error) {
+	if lower.currency.code == "" || upper.currency.code == "" || period == "" {
+		return Salary{}, nil
+	}
+	return NewSalary(lower, upper, period)
+}
+
+type SalaryKind string
+
+const (
+	SalaryFixed SalaryKind = "fixed"
+	SalaryRange SalaryKind = "range"
+	SalaryNone  SalaryKind = "none"
+)
+
+func SalaryKinds() []SalaryKind {
+	return []SalaryKind{SalaryFixed, SalaryRange, SalaryNone}
+}
+
+func (s Salary) Kind() SalaryKind {
+	switch {
+	case s == Salary{}:
+		return SalaryNone
+	case s.min == s.max:
+		return SalaryFixed
+	default:
+		return SalaryRange
+	}
+}
+
 func (s Salary) Min() Money { return s.min }
 
 func (s Salary) Max() Money { return s.max }

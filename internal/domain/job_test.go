@@ -127,7 +127,6 @@ func TestNewJobRejectsAMissingField(t *testing.T) {
 		{"work model", func(c *domain.JobCandidate) { c.WorkModel = "" }, domain.ReasonWorkModelMissing},
 		{"area", func(c *domain.JobCandidate) { c.Area = "" }, domain.ReasonAreaMissing},
 		{"level", func(c *domain.JobCandidate) { c.Level = "" }, domain.ReasonLevelMissing},
-		{"salary", func(c *domain.JobCandidate) { c.Salary = domain.Salary{} }, domain.ReasonSalaryMissing},
 		{"country", func(c *domain.JobCandidate) { c.Country = domain.Country{} }, domain.ReasonCountryMissing},
 		{"language", func(c *domain.JobCandidate) { c.Language = domain.ContentLanguage{} }, domain.ReasonLanguageMissing},
 		{"published date", func(c *domain.JobCandidate) { c.PublishedAt = time.Time{} }, domain.ReasonPublishedDateMissing},
@@ -231,7 +230,6 @@ func TestRejectionReasons(t *testing.T) {
 	for _, want := range []domain.RejectionReason{
 		domain.ReasonLanguageBanned,
 		domain.ReasonLanguageWarning,
-		domain.ReasonSalaryMissing,
 		domain.ReasonCountryMissing,
 		domain.ReasonLanguageMissing,
 	} {
@@ -239,8 +237,31 @@ func TestRejectionReasons(t *testing.T) {
 			t.Fatalf("RejectionReasons lacks %q", want)
 		}
 	}
-	if domain.ReasonSalaryMissing != "salary-missing" {
-		t.Fatalf("ReasonSalaryMissing = %q", domain.ReasonSalaryMissing)
+	if seen["salary-missing"] {
+		t.Fatal("no job is rejected for its salary: salary-missing must not be a reason")
+	}
+}
+
+func TestNewJobAcceptsAJobWithoutASalary(t *testing.T) {
+	c := validCandidate(t)
+	c.Salary = domain.Salary{}
+	job, err := domain.NewJob(c)
+	if err != nil {
+		t.Fatalf("a job without a salary is accepted: %v", err)
+	}
+	if job.Salary().Kind() != domain.SalaryNone || job.Salary() != (domain.Salary{}) {
+		t.Fatalf("salary = %+v, want kind none and no figure", job.Salary())
+	}
+	if job.Fingerprint() == "" {
+		t.Fatal("the job has no fingerprint")
+	}
+}
+
+func TestNewJobKeepsTheKindOfItsSalary(t *testing.T) {
+	c := validCandidate(t)
+	job, err := domain.NewJob(c)
+	if err != nil || job.Salary().Kind() != domain.SalaryRange {
+		t.Fatalf("salary kind = %q, %v, want range", job.Salary().Kind(), err)
 	}
 }
 

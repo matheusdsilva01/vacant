@@ -19,7 +19,6 @@ func allReasons() []any {
 		domain.ReasonWorkModelMissing,
 		domain.ReasonAreaMissing,
 		domain.ReasonLevelMissing,
-		domain.ReasonSalaryMissing,
 		domain.ReasonPublishedDateMissing,
 		domain.ReasonTitleTooLong,
 		domain.ReasonCompanyTooLong,

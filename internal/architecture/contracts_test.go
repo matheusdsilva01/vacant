@@ -169,10 +169,10 @@ func TestJobFieldsAreDerivedFromTheJobType(t *testing.T) {
 	if !slices.Equal(all, wantAll) {
 		t.Fatalf("fields = %v, want %v", all, wantAll)
 	}
-	optional := []string{"apply_link", "stack_languages", "summary"}
+	optional := []string{"apply_link", "salary", "stack_languages", "summary"}
 	for _, name := range optional {
 		if slices.Contains(required, name) {
-			t.Fatalf("required = %v: %s is optional (R-001, R-005)", required, name)
+			t.Fatalf("required = %v: %s is optional (R-001, R-003, R-005)", required, name)
 		}
 	}
 	if len(required) != len(all)-len(optional) {

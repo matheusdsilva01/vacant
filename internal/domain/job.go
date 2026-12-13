@@ -22,7 +22,6 @@ const (
 	ReasonWorkModelMissing     RejectionReason = "work-model-missing"
 	ReasonAreaMissing          RejectionReason = "area-missing"
 	ReasonLevelMissing         RejectionReason = "level-missing"
-	ReasonSalaryMissing        RejectionReason = "salary-missing"
 	ReasonPublishedDateMissing RejectionReason = "published-date-missing"
 	ReasonTitleTooLong         RejectionReason = "title-too-long"
 	ReasonCompanyTooLong       RejectionReason = "company-too-long"
@@ -44,7 +43,6 @@ func RejectionReasons() []RejectionReason {
 		ReasonWorkModelMissing,
 		ReasonAreaMissing,
 		ReasonLevelMissing,
-		ReasonSalaryMissing,
 		ReasonSalaryCurrencyMissing,
 		ReasonSalaryCurrencyUnknown,
 		ReasonSalaryAmountNegative,
@@ -178,7 +176,6 @@ func checkRequired(c JobCandidate) error {
 		{c.WorkModel == "", ReasonWorkModelMissing},
 		{c.Area == "", ReasonAreaMissing},
 		{c.Level == "", ReasonLevelMissing},
-		{c.Salary == Salary{}, ReasonSalaryMissing},
 		{c.Country == Country{}, ReasonCountryMissing},
 		{c.Language == ContentLanguage{}, ReasonLanguageMissing},
 		{c.PublishedAt.IsZero(), ReasonPublishedDateMissing},
