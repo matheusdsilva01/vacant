@@ -43,6 +43,26 @@ Discord and the rest of the decision stand.
   exactly the notification roles of the post (R-037) and nothing else, so
   source text still cannot ping anyone.
 
+Note, 2026-12-13 (second): a job that is gone changes its post, and the
+publication spec adds a title marker and a body notice. The limits of
+Discord and the decision stand.
+
+- Title: the marker of the bundle and a space come before the title. The
+  marker has at most 12 units, so 13 units are reserved and the template
+  gets 87. The proof of the first note, 60 and 73, is at most 87, so the
+  marker, the prefix, the level and the area are never cut. When the title
+  is too long, the end is cut by the same order: first the company, then
+  the languages.
+- Body: the notice is one line of at most 100 units plus a line break, 101
+  more. The total 1745 becomes 1745 + 101 = 1846, at most 2000, so the
+  truncation rules do not change. The apply link is never cut.
+- Mentions: every edit sets `allowed_mentions` to none, even when
+  notification roles are configured.
+- Permission: closing, locking, deleting and editing a locked post need
+  the `MANAGE_THREADS` permission. The Discord documentation says that
+  setting a post to archived or locked requires it, that deleting a thread
+  requires it, and that only holders of it can unarchive a locked thread.
+
 ## Question
 
 What are the exact Discord limits for forum channels and posts, does the

@@ -18,7 +18,9 @@ Milestone: M4.
   keyword. Results are ephemeral, limited to ten per page, and link to the
   forum posts. They are sorted by three keys in this order: priority
   languages first, then the salary kind (`fixed`, then `range`, then
-  `none`), then newest first. A per-user cooldown applies.
+  `none`), then newest first. A job that is gone (R-039 of
+  `specs/005-collect-jobs/spec.md`) is never returned, whatever the filters.
+  A per-user cooldown applies.
 - **Acceptance:**
   - Given stored jobs, when a member searches with two filters, then only
     matching jobs return, in the documented order.
@@ -29,6 +31,8 @@ Milestone: M4.
     second newer, then the newer comes first. Given a job with a `range`
     and one with a `fixed` salary, both with a priority language and the
     range newer, then the fixed one comes first.
+  - Given a gone job that matches every filter of a search, and an open job
+    that matches too, then only the open job is returned.
 
 ## 3. Contracts
 

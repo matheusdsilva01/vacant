@@ -222,12 +222,22 @@ These types complete the sketch:
   publishes it again (R-010 of `specs/005-collect-jobs/spec.md`). The
   repository operation that records the thread id is the only one that moves
   a job from `pending` to `published`.
+- **Gone:** a job can also be gone (R-039 of
+  `specs/005-collect-jobs/spec.md`). Gone is a fact apart from the states
+  above: the job keeps its state `pending` or `published`, and also records
+  the time it became gone and the state of its action (R-040 of
+  `specs/004-publish-jobs/spec.md`), which is `pending`, `done` or
+  `given-up`. A gone job is never published again and is not a new job when
+  a source lists it again.
 - **Acceptance:** Given the same job from two collection runs, then one post
   exists. Given two sources with the same URL, then one post exists. Given a
   post whose thread id could not be recorded, then the next run may post the
   job a second time, and only then. Given a stored job with no thread id,
   then it is `pending` and not a duplicate. Given a stored job with a thread
-  id, then it is `published` and a duplicate.
+  id, then it is `published` and a duplicate. Given a `published` job that
+  becomes gone, then it records the time and the action state `pending`,
+  stays `published` as a state, and a later run that lists it publishes no
+  post.
 
 ## 4. Decisions
 
