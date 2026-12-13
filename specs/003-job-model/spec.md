@@ -6,23 +6,32 @@
 
 ## 1. Why
 
-Every job must be complete (salary, currency, country, posting language) and
-must respect the community policy on programming languages. This feature
-defines what a job is and which jobs are wanted. Milestones: M1 and M3
-(extractors).
+Every job must be complete (location, posting language) and must respect
+the community policy on programming languages. A salary is wanted but not
+required: a job without one is accepted and ranks below the others. This
+feature defines what a job is and which jobs are wanted. The location rules
+follow the decisions of the maintainer recorded in
+`docs/adr/0010-source-github.md`. Milestones: M1 and M3 (extractors).
 
 ## 2. Domain model (sketch)
 
-`Job` (fields of R-001), `Salary` (min and max in minor units, currency,
-period), `Area`, `Level`, `ContractType`, `WorkModel`, `Country`,
-`ContentLanguage`, `ProgrammingLanguage`, `Fingerprint`,
+`Job` (fields of R-001), `Salary` (kind, min and max in minor units,
+currency, period), `Area`, `Level`, `ContractType`, `WorkModel`, `Country`,
+`Location`, `ContentLanguage`, `ProgrammingLanguage`, `Fingerprint`,
 `RejectionReason`. Invariants: a `Job` cannot be built without the required
-fields; the policy is a pure function.
+fields; a `Job` can be built without a salary; the policy is a pure
+function.
 
 These types complete the sketch:
 
 - `Money`: an amount in minor units with its `Currency`; the bounds of a
   `Salary` are two `Money` values.
+- `SalaryKind`: `fixed`, `range` or `none` (R-003).
+- `Location`: where a job is: one `Country` for an onsite or hybrid job, or
+  a `RemoteScope` for a remote job (R-004).
+- `RemoteScope`: who may apply to a remote job: `worldwide`, a `Region` or a
+  list of countries (R-004).
+- `Region`: a named set of countries, such as `latam` (R-004).
 - `Currency`: an ISO 4217 code with its number of minor-unit digits.
 - `Period`: the unit a `Salary` covers: `hour`, `month` or `year`.
 - `Framework`: a framework name, such as `Nest.js`, that a language rule
@@ -41,9 +50,11 @@ These types complete the sketch:
 ### R-001 — Job record
 
 - **Requirement:** An accepted job has: title, company, source name, source
-  URL, contract type, work model, area, level, salary (R-003), country and
+  URL, contract type, work model, area, level, salary (R-003), location and
   posting language (R-004), stack languages (R-006) and a published date.
-  It may also have an apply link and a short summary.
+  The salary is always present as a value of kind `fixed`, `range` or `none`,
+  so a job exists without a salary figure. It may also have an apply link and
+  a short summary.
 - **Bounds:** Length is counted in UTF-16 code units, after trimming. Title
   at most 150, company 100, source name 40, source URL 300, apply link 400,
   short summary 300. A longer value is never cut: the job is rejected. The
@@ -60,34 +71,100 @@ These types complete the sketch:
   it is rejected with a reason code naming the field, and it is never
   published. Given a value one unit over its bound, then it is rejected with
   a reason code naming the field (`<field>-too-long`). Given a value exactly
-  at its bound, then it is accepted.
+  at its bound, then it is accepted. Given a candidate with every required
+  field and a salary of kind `none`, then it is accepted.
 
 ### R-002 — Catalogs
 
 - **Requirement:** The catalogs are fixed lists in `contracts/catalogs.yaml`
-  (protected). Contract: CLT, PJ. Model: remote, hybrid, onsite. Level:
-  intern, trainee, junior, mid, senior, specialist. Area: backend, frontend,
-  fullstack, gamedev, mobile, devops, cloud, infra-sre, security, qa,
-  low-level, crypto-web3, architect, software-engineer.
+  (protected). Contract: employee, contractor, internship. Model: remote,
+  hybrid, onsite. Level: intern, trainee, junior, mid, senior, specialist.
+  Area: backend, frontend, fullstack, gamedev, mobile, devops, cloud,
+  infra-sre, security, qa, low-level, crypto-web3, architect,
+  software-engineer.
+- **Contract mapping:** CLT and PJ exist only in Brazil and stay as the
+  Brazilian cases: the text "CLT" maps to `employee`, "PJ" maps to
+  `contractor`, and "estagio" maps to `internship`. The English texts
+  "employee", "contractor" and "intern" map to the value of the same name.
+  The extractors keep the full list of texts in `contracts/aliases.yaml`.
+  A text that names no contract maps to no value: the contract type is a
+  required field (R-001), so the job is rejected with `contract-type-missing`.
+  No default contract type is assumed.
 - **Acceptance:** Given the Go enums and the YAML catalog, then a parity test
-  fails when one has a value the other lacks.
+  fails when one has a value the other lacks. Given the texts "CLT", "PJ" and
+  "estagio", then the contract types are `employee`, `contractor` and
+  `internship`. Given the text "contractor", then the contract type is
+  `contractor`. Given a posting that names no contract, then it is rejected
+  with `contract-type-missing`.
 
-### R-003 — Salary is mandatory
+### R-003 — Salary is optional
 
-- **Requirement:** A job needs a salary: a fixed amount or a range, an ISO
-  4217 currency code and a period (hour, month or year). Money is stored in
-  integer minor units; floating point is forbidden for money. "Negotiable"
-  is not a salary. The rule is configurable (`REQUIRE_SALARY`, default true).
-- **Acceptance:** Given a job with no parsable salary or no currency, then
-  it is rejected with the reason `salary-missing`. Given "R$ 9.000 a 12.000",
-  then the salary is 900000 to 1200000 BRL minor units per month.
+- **Requirement:** A job may have no salary. A salary has one of three kinds.
+  `fixed` is one amount. `range` is a minimum and a maximum, the minimum
+  lower than the maximum. `none` holds no figure. A `fixed` or `range` salary
+  needs an ISO 4217 currency code and a period (hour, month or year). A
+  figure that lacks the currency or the period is `none`, and no figure is
+  kept. "Negotiable" is not a salary and is `none`. Money is stored in
+  integer minor units; floating point is forbidden for money. Nothing
+  rejects a job for its salary. A job without a salary is accepted and ranks
+  below the others; how the kinds rank is written in the publication and
+  search specs.
+- **Acceptance:**
+  - Given "USD 80 per hour", then the salary is `fixed`: 8000 USD minor units
+    per hour.
+  - Given "BRL 9,000 to 12,000 per month", then the salary is a `range`:
+    900000 to 1200000 BRL minor units per month.
+  - Given "USD 120,000" with no period, then the salary is `none` and no
+    figure is kept.
+  - Given "9,000 per month" with no currency, then the salary is `none` and
+    no figure is kept.
+  - Given "negotiable", then the salary is `none`.
+  - Given a job with a salary of kind `none` and every required field, then
+    it is accepted.
 
-### R-004 — Country and posting language
+### R-004 — Location and posting language
 
-- **Requirement:** Every job records the country of the job (ISO 3166-1
-  alpha-2) and the language of the posting (BCP 47 primary tag).
-- **Acceptance:** Given a job whose country or language cannot be determined,
-  then it is rejected with the reason `country-missing` or `language-missing`.
+- **Requirement:** Every job records its location and the language of the
+  posting (BCP 47 primary tag).
+- **Location of an onsite or hybrid job:** one country (ISO 3166-1 alpha-2).
+- **Location of a remote job:** who may apply, as one of three scopes:
+  `worldwide`; a region, whose value is a name from the region catalog (at
+  least `latam`, the countries of Latin America, Brazil among them); or a
+  list of one or more countries (ISO 3166-1 alpha-2). A region is open to
+  Brazil when its countries include `BR`. A remote job is open to Brazil when
+  its scope is `worldwide`, a region that is open to Brazil, or a list that
+  contains `BR`. No default country is assumed for a source.
+- **Remote job not open to Brazil:** it is rejected with the reason
+  `remote-not-open-to-brazil`. This covers a region without `BR`, such as a
+  job only for Europe, and a list of countries without `BR`.
+- **Posting language:** any BCP 47 primary tag is accepted. No rule restricts
+  the language of a posting, and the language policy of R-005 looks only at
+  programming languages.
+- **Location or language not determined:** a job whose location cannot be
+  determined (an onsite or hybrid job with no country, or a remote job whose
+  posting names no scope) or whose language cannot be determined is rejected
+  with the reason `country-missing` or `language-missing`.
+- **Acceptance:**
+  - Given an onsite job in Portugal, then its location is the country `PT`.
+  - Given a hybrid job in Sao Paulo, Brazil, then its location is `BR`.
+  - Given a remote job open to candidates anywhere, then its scope is
+    `worldwide` and it is accepted.
+  - Given a remote job for Latin America, then its scope is the region
+    `latam` and it is accepted.
+  - Given a remote job for Brazil, Argentina and Portugal, then its scope is
+    the list `BR`, `AR`, `PT` and it is accepted.
+  - Given a remote job for the United States and Canada only, then it is
+    rejected with `remote-not-open-to-brazil`.
+  - Given a remote job for Europe only, then it is rejected with
+    `remote-not-open-to-brazil`.
+  - Given a remote job whose posting names no scope, then it is rejected with
+    `country-missing`.
+  - Given an onsite job whose country cannot be determined, then it is
+    rejected with `country-missing`.
+  - Given a job whose language cannot be determined, then it is rejected with
+    `language-missing`.
+  - Given postings in Portuguese, English and German, then each is accepted
+    on the language rule and none is rejected for its language.
 
 ### R-005 — Language policy
 
@@ -164,6 +241,21 @@ Decided on 2026-11-30 by the owner:
 - Q3: JavaScript follows the same rule as TypeScript (R-005).
 - Q4: Nest.js is the only exception to the TypeScript and JavaScript ban,
   and it applies in backend and fullstack only (R-005).
+
+Decided by the maintainer and recorded in `docs/adr/0010-source-github.md`:
+
+- Q5: a remote job records worldwide, a region or a list of countries, and a
+  remote job not open to Brazil is rejected; there is no default country per
+  source (R-004).
+- Q6: the contract type catalog is neutral (employee, contractor,
+  internship), with CLT and PJ as the Brazilian cases (R-002).
+- Q7: no rule restricts the posting language (R-004).
+
+Decided by the maintainer on 2026-12-12:
+
+- Q8: a job without a salary is accepted and ranks below the others, a
+  salary has the kinds fixed, range and none, and nothing rejects a job for
+  its salary (R-003).
 
 ## 5. Contracts
 
