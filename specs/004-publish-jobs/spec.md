@@ -123,6 +123,91 @@ template and a small, stable set of tags. Milestone: M2.
   then the posts are created in this order: the first fixed, the second
   fixed, the first range, the second range, the job with no salary.
 
+### R-040 — The post of a job that is gone
+
+- **Requirement:** When a job becomes gone (R-039 of
+  `specs/005-collect-jobs/spec.md`) and has a post, the bot does the one
+  action its source declared. A post of a job that is not gone is never
+  touched, and an action never pings: every edit sets `allowed_mentions` to
+  none, whatever roles are configured (R-037).
+- **Action close:** in this order, (1) edit the title, (2) edit the body,
+  (3) close and lock the post.
+  - The title is the title of R-007 with the bundle marker and a space in
+    front of it. The marker is the key `post.title.closed`: `[Closed]` in
+    `en` and `[Encerrada]` in `pt-BR`. The marker is at most 12 UTF-16 code
+    units, so the marker and its space take at most 13 of the 100 units of
+    the title, and the rest of the template gets 87. When the title does not
+    fit, the end is cut by the rule of ADR-005: first the company, then the
+    languages. The marker, the prefix, the level and the area are never cut.
+  - The body is rendered again from the stored job, with one line at its
+    start from the key `post.notice.gone` that says the job is no longer
+    available (`This job is no longer available.` in `en`; the `pt-BR` text
+    lives only in its bundle, ER-002). The notice is at most 100 units. The
+    rest of the body, its limit of 2000 and its truncation rules are those of
+    ADR-005, and the apply link is never cut.
+  - The order in the body of a closed post is: the notice line, then the
+    role mention line of R-037 when the job has one, then the first field.
+  - Close and lock is one request that sets the post archived and locked.
+- **Action delete:** the post is deleted.
+- **After the action:** in both actions the job stays stored as gone (R-039
+  of `specs/005-collect-jobs/spec.md`) and is never published again. The
+  job stores the state of its action: `pending`, `done` or `given-up`, and
+  the number of attempts.
+- **Permission:** every step of both actions needs the Manage Threads
+  permission of the forum: editing a post that is already closed and locked,
+  closing and locking it, and deleting it. `/vacant setup` reports Manage
+  Threads as missing, like every other missing permission, and changes
+  nothing (see `command.setup.missing` of the bundles).
+- **Failure:** a missing permission or a Discord error does not stop the
+  run, and no other job or source stops. The job stays gone and its action
+  stays `pending`. Each later run of the source of the job tries the pending
+  action again, once per run, until the action has failed 5 times in all
+  (the first try included); then the state is `given-up`, the job stays gone
+  and the bot tries no more. A step that already finished is not repeated:
+  after a failure at step 3 the retry does not edit again. A Discord answer
+  that says the post no longer exists makes the action `done`. Every failure
+  is logged at level warn (level error for the last one) with the
+  fingerprint, the source name, the thread id, the step and the Discord
+  status and error code; the log holds no token, no text of the posting and
+  no data of a person. A failed action is counted apart from the failures of
+  the source and never triggers its backoff.
+- **Acceptance:**
+  - Given a gone job with a post and the action close, when the run
+    handles it, then the post is edited (title, then body), then closed and
+    locked, and the job is stored as gone with the action `done`.
+  - Given the title `[EN][Worldwide] [senior] frontend · TypeScript —
+    Globex` in `en`, then the new title is `[Closed] [EN][Worldwide]
+    [senior] frontend · TypeScript — Globex`. Given the title `[PT][BR]
+    [junior] backend · Go, Python — Acme` in `pt-BR`, then it is
+    `[Encerrada] [PT][BR] [junior] backend · Go, Python — Acme`.
+  - Given a company of 59 characters, `Global Exchange of Industrial
+    Software Engineering Partners`, in the first job above, in `en`, then
+    the new title is `[Closed] [EN][Worldwide] [senior] frontend ·
+    TypeScript — Global Exchange of Industrial Software En…`, exactly 100
+    units, with the marker, the prefix, the level, the area and the
+    languages whole.
+  - Given any gone job with the action close, then the body starts with the
+    notice line, the golden body is at most 2000 units and its apply link is
+    whole.
+  - Given a gone job with the action close whose post had a role mention
+    line, then the body starts with the notice line, the mention line comes
+    second and the first field comes third, and nobody is pinged.
+  - Given any edit of a post, then the request sets `allowed_mentions` to
+    none, with or without configured roles.
+  - Given a gone job with the action delete, then the post is deleted, and
+    the job is stored as gone and is not published again.
+  - Given a job that is not gone, then no request edits, closes, locks or
+    deletes its post.
+  - Given a bot without Manage Threads, then `/vacant setup` names the
+    permission as missing and changes nothing. Given the same bot at run
+    time, when a job is gone, then the run goes on, the job stays gone, the
+    action stays `pending` and the log names the failure.
+  - Given a Discord error at step 3 of close, then the run continues, the
+    next run does not edit again and tries step 3, and the log has no
+    token and no text of the posting.
+  - Given an action that failed 5 times, then its state is `given-up`, the
+    sixth run makes no request, and the job is still gone.
+
 ### R-015 — Command permissions
 
 - **Requirement:** Administrative commands (`/vacant ...`) are limited to the
@@ -137,7 +222,9 @@ template and a small, stable set of tags. Milestone: M2.
   English (ER-002).
 - **Acceptance:** Given the bundles, then a parity test fails when a key is
   missing in one locale. A scan for accented letters finds hits only in the
-  bundles.
+  bundles. Given the keys `post.title.closed` and `post.notice.gone`, then
+  the parity test fails when the marker has more than 12 UTF-16 code units
+  or the notice has more than 100.
 
 ## 3. Decisions
 

@@ -97,6 +97,51 @@ pending, posts it and records the thread id, which makes it published.
 - **Acceptance:** Given a restart, then published jobs are not published
   again. Given a stored job, then no field holds the full posting text.
 
+### R-039 — Jobs that are gone
+
+- **Requirement:** A job is gone when it is no longer open at its source.
+  The adapter of each source declares in code, through the `JobSource`
+  port, exactly one way to tell and one action for the post (R-040 of
+  `specs/004-publish-jobs/spec.md`), and the ADR of the source records the
+  same. A source that declares nothing never makes a job gone.
+- **Gone by status:** the source says the job is closed or expired. A status
+  the source does not document, or that the bot does not know, does not make
+  a job gone. A job that only left a time window of the source (for example
+  a listing of recent jobs) is not gone.
+- **Gone by absence:** the job was missing from N consecutive successful
+  collections of that source. N is the setting `GONE_AFTER_MISSED_RUNS`
+  (R-016 of `specs/002-foundations/spec.md`, default 3). A failed collection
+  does not count and does not reset the count. A collection that lists the
+  job resets the count to zero. A source declares this way only when one
+  successful collection lists every job that is open at the source.
+- **After the job is gone:** the job stays in storage, marked gone with the
+  time from the injected clock. It is never published again, whatever the
+  source lists later: a source that lists a gone job as open again changes
+  nothing, and the job stays gone. A job that was `pending` and never had a
+  post becomes gone with no action on any post. A post of a job that is not
+  gone is never touched.
+- **Acceptance:**
+  - Given a source that declares gone by status and says a job is closed or
+    expired, then the job is gone.
+  - Given a job whose status the source does not document, then it is not
+    gone.
+  - Given a job that left the time window of its source, then it is not
+    gone.
+  - Given a source that declares nothing and a job missing from ten
+    successful collections, then it is not gone.
+  - Given a source that declares gone by absence with N of 3, when a job is
+    missing from two successful collections, then it is not gone, and when
+    it is missing from a third one in a row, then it is gone.
+  - Given N of 3, a job missing from two collections, then one failed
+    collection, then a third missing one, then the job is gone only after
+    that third missing collection, because the failed one did not count.
+  - Given N of 3, a job missing from two collections, then a collection that
+    lists it, then two missing ones, then it is not gone.
+  - Given a gone job that a source lists as open again, then it stays gone
+    and no post is created.
+  - Given a restart after a job became gone, then it is still gone with the
+    same time.
+
 ### R-035 — Scheduler
 
 - **Requirement:** Collection runs periodically per source, with its own

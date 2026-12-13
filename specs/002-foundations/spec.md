@@ -70,6 +70,11 @@ release. Milestones: M1 and M5.
   value with no pair, an empty variable and an absent variable all mean no
   mention for that value. A pair with an unknown kind or value, a bad id or
   a repeated key stops the start with an error that names the variable.
+  `GONE_AFTER_MISSED_RUNS` is optional, defaults to 3 and holds an integer
+  of at least 1: the number of consecutive successful collections of a
+  source that must miss a job before it is gone (R-039 of
+  `specs/005-collect-jobs/spec.md`). A value that is not an integer of at
+  least 1 stops the start with an error that names the variable.
   A missing or invalid variable stops the start with an error that names
   it.
 - **Acceptance:**
@@ -83,6 +88,9 @@ release. Milestones: M1 and M5.
   - Given `DISCORD_NOTIFY_ROLES` with `area:cooking=1`, `level:senior=0` or
     the same pair twice, then the process exits non-zero naming the
     variable.
+  - Given no `GONE_AFTER_MISSED_RUNS`, then the setting is 3. Given
+    `GONE_AFTER_MISSED_RUNS` of 5, then it is 5. Given `0`, `-1` or `three`,
+    then the process exits non-zero naming the variable.
 
 ### R-017 — Health check
 
