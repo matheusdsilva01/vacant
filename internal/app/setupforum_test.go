@@ -78,6 +78,20 @@ func TestSetupForumNamesTheExtraTagBecauseTheCatalogFillsTheForum(t *testing.T) 
 	}
 }
 
+func TestSetupForumNamesTheCLTAndPJTagsOfAForumSetUpBeforeTheContractTypesChanged(t *testing.T) {
+	forum := testkit.NewFakeTagForum(tagsBeforeTheContractTypesChanged()...)
+
+	report, err := app.NewSetupForum(testkit.NewFakeForumInspector(), syncTagsFor(t, forum)).Run(t.Context())
+
+	var tooMany *app.TooManyTagsError
+	if !errors.As(err, &tooMany) || !slices.Equal(tooMany.Extra, []string{"CLT", "PJ"}) {
+		t.Fatalf("Run error = %v, want a TooManyTagsError naming CLT and PJ", err)
+	}
+	if len(report.Tags.Created) != 0 || forum.AddCalls() != 0 || len(forum.TagNames()) != 19 {
+		t.Fatalf("setup changed the forum: %v, %d adds", forum.TagNames(), forum.AddCalls())
+	}
+}
+
 func TestSetupForumReportsAnInspectionFailure(t *testing.T) {
 	boom := errors.New("boom")
 	inspector := testkit.NewFakeForumInspector()

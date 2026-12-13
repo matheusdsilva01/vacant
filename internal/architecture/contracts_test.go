@@ -514,6 +514,21 @@ func TestMessageBundlesHaveAShortDisplayNameForEveryTag(t *testing.T) {
 	}
 }
 
+const maxWorldwideUnits = 12
+
+func TestMessageBundlesHaveAShortWorldwideWordForTheTitlePrefix(t *testing.T) {
+	want := map[string]string{"en": "Worldwide", "pt-BR": "Mundo"}
+	for locale, word := range want {
+		got := loadBundle(t, locale)[app.MessageTitleWorldwide]
+		if got != word {
+			t.Errorf("%s: %s = %q, want %q", locale, app.MessageTitleWorldwide, got, word)
+		}
+		if n := len(utf16.Encode([]rune(got))); n < 1 || n > maxWorldwideUnits {
+			t.Errorf("%s: %q has %d UTF-16 code units, want 1 to %d", locale, got, n, maxWorldwideUnits)
+		}
+	}
+}
+
 func completeTagBundle() map[string]string {
 	bundle := map[string]string{}
 	for _, key := range app.TagMessageKeys() {

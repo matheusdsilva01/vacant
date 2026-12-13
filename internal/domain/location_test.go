@@ -154,27 +154,6 @@ func TestLocationHoldsACountryOrAScope(t *testing.T) {
 	}
 }
 
-func TestLocationText(t *testing.T) {
-	tests := []struct {
-		name     string
-		location domain.Location
-		want     string
-	}{
-		{"a country", domain.CountryLocation(mustCountry(t, "PT")), "PT"},
-		{"worldwide", domain.RemoteLocation(domain.WorldwideScope()), "worldwide"},
-		{"a region", domain.RemoteLocation(latamScope(t)), "latam"},
-		{"a list", domain.RemoteLocation(countriesScope(t, "BR", "AR", "PT")), "BR, AR, PT"},
-		{"nothing", domain.Location{}, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.location.Text(); got != tt.want {
-				t.Fatalf("Text = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func candidateIn(t *testing.T, model domain.WorkModel, location domain.Location) domain.JobCandidate {
 	t.Helper()
 	c := validCandidate(t)
