@@ -35,6 +35,7 @@ func allReasons() []any {
 		domain.ReasonSalaryPeriodUnknown,
 		domain.ReasonCountryMissing,
 		domain.ReasonCountryUnknown,
+		domain.ReasonRemoteNotOpenToBrazil,
 		domain.ReasonLanguageMissing,
 		domain.ReasonContentLanguageUnknown,
 		domain.ReasonLanguageBanned,

@@ -93,6 +93,10 @@ func completeCandidate(t *testing.T) domain.JobCandidate {
 	if err != nil {
 		t.Fatalf("NewCountry: %v", err)
 	}
+	scope, err := domain.CountriesScope(country)
+	if err != nil {
+		t.Fatalf("CountriesScope: %v", err)
+	}
 	language, err := domain.NewContentLanguage("pt-BR")
 	if err != nil {
 		t.Fatalf("NewContentLanguage: %v", err)
@@ -107,7 +111,7 @@ func completeCandidate(t *testing.T) domain.JobCandidate {
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,
 		Salary:         salary,
-		Country:        country,
+		Location:       domain.RemoteLocation(scope),
 		Language:       language,
 		StackLanguages: []domain.ProgrammingLanguage{domain.LanguageGo},
 		PublishedAt:    time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
@@ -162,8 +166,8 @@ func TestJobFieldsAreDerivedFromTheJobType(t *testing.T) {
 	fields := jobFields(t)
 	all, required := fields.all, fields.required
 	wantAll := []string{
-		"apply_link", "area", "company", "contract_type", "country",
-		"language", "level", "published_at", "salary", "source_name",
+		"apply_link", "area", "company", "contract_type", "language",
+		"level", "location", "published_at", "salary", "source_name",
 		"source_url", "stack_languages", "summary", "title", "work_model",
 	}
 	if !slices.Equal(all, wantAll) {
@@ -238,6 +242,117 @@ func TestJobSchemaEnumsEqualTheCatalogs(t *testing.T) {
 				t.Fatalf("schema enum = %v, Go catalog = %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func schemaNode(t *testing.T, node any, path ...string) map[string]any {
+	t.Helper()
+	for _, key := range path {
+		object, ok := node.(map[string]any)
+		if !ok {
+			t.Fatalf("schema node before %q is not an object", key)
+		}
+		node, ok = object[key]
+		if !ok {
+			t.Fatalf("schema has no %q on the path %v", key, path)
+		}
+	}
+	object, ok := node.(map[string]any)
+	if !ok {
+		t.Fatalf("schema node at %v is not an object", path)
+	}
+	return object
+}
+
+func loadSchemaTree(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(schemaPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", schemaPath, err)
+	}
+	var tree map[string]any
+	if err := json.Unmarshal(data, &tree); err != nil {
+		t.Fatalf("decode %s: %v", schemaPath, err)
+	}
+	return tree
+}
+
+func anyStrings(t *testing.T, value any) []string {
+	t.Helper()
+	items, ok := value.([]any)
+	if !ok {
+		t.Fatalf("%v is not a list", value)
+	}
+	out := make([]string, len(items))
+	for i, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			t.Fatalf("%v is not a string", item)
+		}
+		out[i] = s
+	}
+	return out
+}
+
+func TestJobSchemaLocationIsOneCountryOrARemoteScope(t *testing.T) {
+	tree := loadSchemaTree(t)
+	branches, ok := schemaNode(t, tree, "properties", "location")["oneOf"].([]any)
+	if !ok || len(branches) != 2 {
+		t.Fatalf("location oneOf = %v, want two branches", branches)
+	}
+	onsite := schemaNode(t, branches[0])
+	if got := anyStrings(t, onsite["required"]); !slices.Equal(got, []string{"country"}) {
+		t.Fatalf("country branch requires %v, want [country]", got)
+	}
+	if pattern := schemaNode(t, onsite, "properties", "country")["pattern"]; pattern != "^[A-Z]{2}$" {
+		t.Fatalf("country pattern = %v", pattern)
+	}
+	remote := schemaNode(t, branches[1])
+	if got := anyStrings(t, remote["required"]); !slices.Equal(got, []string{"scope"}) {
+		t.Fatalf("scope branch requires %v, want [scope]", got)
+	}
+	scopes, ok := schemaNode(t, remote, "properties", "scope")["oneOf"].([]any)
+	if !ok || len(scopes) != 3 {
+		t.Fatalf("scope oneOf = %v, want worldwide, region and countries", scopes)
+	}
+	if got := schemaNode(t, scopes[0])["const"]; got != string(domain.ScopeWorldwide) {
+		t.Fatalf("worldwide const = %v", got)
+	}
+	regions := anyStrings(t, schemaNode(t, scopes[1], "properties", "region")["enum"])
+	if !slices.Equal(sorted(regions), stringsOf(domain.Regions())) {
+		t.Fatalf("region enum = %v, Go regions = %v", regions, stringsOf(domain.Regions()))
+	}
+	list := schemaNode(t, scopes[2], "properties", "countries")
+	if list["minItems"] != float64(1) || list["uniqueItems"] != true {
+		t.Fatalf("countries = %v, want at least one distinct country", list)
+	}
+	if pattern := schemaNode(t, list, "items")["pattern"]; pattern != "^[A-Z]{2}$" {
+		t.Fatalf("country item pattern = %v", pattern)
+	}
+}
+
+func TestJobSchemaRejectsTheOldContractValues(t *testing.T) {
+	enum := loadSchema(t).Properties["contract_type"].Enum
+	for _, old := range []string{"CLT", "PJ"} {
+		if slices.Contains(enum, old) {
+			t.Errorf("contract_type still allows %q", old)
+		}
+	}
+	for _, want := range []string{"employee", "contractor", "internship"} {
+		if !slices.Contains(enum, want) {
+			t.Errorf("contract_type does not allow %q", want)
+		}
+	}
+}
+
+func TestJobSchemaSalaryIsOptionalAndKeepsItsFigureWhole(t *testing.T) {
+	schema := loadSchema(t)
+	if slices.Contains(schema.Required, "salary") {
+		t.Fatal("salary must not be required: a job can exist without one (R-003)")
+	}
+	salary := schemaNode(t, loadSchemaTree(t), "properties", "salary")
+	if got := anyStrings(t, salary["required"]); !slices.Equal(sorted(got), []string{"currency", "max", "min", "period"}) {
+		t.Fatalf("a present salary requires %v, want min, max, currency and period", got)
 	}
 }
 

@@ -32,6 +32,10 @@ func newJob(t *testing.T) domain.Job {
 	if err != nil {
 		t.Fatalf("NewCountry: %v", err)
 	}
+	scope, err := domain.CountriesScope(country)
+	if err != nil {
+		t.Fatalf("CountriesScope: %v", err)
+	}
 	language, err := domain.NewContentLanguage("pt-BR")
 	if err != nil {
 		t.Fatalf("NewContentLanguage: %v", err)
@@ -46,7 +50,7 @@ func newJob(t *testing.T) domain.Job {
 		Area:         domain.AreaBackend,
 		Level:        domain.LevelSenior,
 		Salary:       salary,
-		Country:      country,
+		Location:     domain.RemoteLocation(scope),
 		Language:     language,
 		PublishedAt:  time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
 	})

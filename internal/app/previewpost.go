@@ -44,6 +44,10 @@ func sampleJob() (domain.Job, error) {
 	if err != nil {
 		return domain.Job{}, fmt.Errorf("country: %w", err)
 	}
+	scope, err := domain.CountriesScope(country)
+	if err != nil {
+		return domain.Job{}, fmt.Errorf("remote scope: %w", err)
+	}
 	language, err := domain.NewContentLanguage("pt-BR")
 	if err != nil {
 		return domain.Job{}, fmt.Errorf("language: %w", err)
@@ -60,7 +64,7 @@ func sampleJob() (domain.Job, error) {
 		Area:           domain.AreaBackend,
 		Level:          domain.LevelSenior,
 		Salary:         salary,
-		Country:        country,
+		Location:       domain.RemoteLocation(scope),
 		Language:       language,
 		StackLanguages: []domain.ProgrammingLanguage{domain.LanguageJava, domain.LanguageGo},
 		PublishedAt:    time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),

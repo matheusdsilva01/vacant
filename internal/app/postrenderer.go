@@ -146,7 +146,7 @@ func (r PostRenderer) assemble(job domain.Job, evaluation domain.LanguageEvaluat
 		r.line(MessageContract, string(job.ContractType())),
 		r.line(MessageWorkModel, string(job.WorkModel())),
 		r.line(MessageSalary, formatSalary(job.Salary())),
-		r.line(MessageCountryLanguage, job.Country().Code()+" / "+job.Language().Primary()),
+		r.line(MessageCountryLanguage, job.Location().Text()+" / "+job.Language().Primary()),
 	}
 	if stack != "" {
 		lines = append(lines, r.line(MessageStack, stack))
