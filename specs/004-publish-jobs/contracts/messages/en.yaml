@@ -10,6 +10,7 @@ post.field.source_date: Source and date
 post.field.apply_link: Apply link
 post.field.summary: Summary
 post.warning.language: "Warning: the job also names languages outside the community policy: {languages}"
+post.title.worldwide: Worldwide
 post.tag.area.backend: Backend
 post.tag.area.frontend: Frontend
 post.tag.area.fullstack: Fullstack

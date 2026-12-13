@@ -1,9 +1,6 @@
 package domain
 
-import (
-	"slices"
-	"strings"
-)
+import "slices"
 
 const ReasonRemoteNotOpenToBrazil RejectionReason = "remote-not-open-to-brazil"
 
@@ -94,26 +91,6 @@ func (l Location) Scope() (RemoteScope, bool) {
 
 func (l Location) IsZero() bool {
 	return !l.hasCountry() && !l.hasScope()
-}
-
-func (l Location) Text() string {
-	if country, ok := l.Country(); ok {
-		return country.Code()
-	}
-	switch l.scope.kind {
-	case ScopeWorldwide:
-		return string(ScopeWorldwide)
-	case ScopeRegion:
-		return string(l.scope.region)
-	case ScopeCountries:
-		codes := make([]string, len(l.scope.countries))
-		for i, c := range l.scope.countries {
-			codes[i] = c.code
-		}
-		return strings.Join(codes, ", ")
-	default:
-		return ""
-	}
 }
 
 func checkLocation(workModel WorkModel, location Location) error {

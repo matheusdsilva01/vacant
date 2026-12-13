@@ -25,12 +25,14 @@ const (
 	MessageApplyLink       = "post.field.apply_link"
 	MessageSummary         = "post.field.summary"
 	MessageLanguageWarning = "post.warning.language"
+	MessageTitleWorldwide  = "post.title.worldwide"
 )
 
 const (
 	maxPostTitleUnits = 100
 	maxPostBodyUnits  = 2000
 	maxTitleLanguages = 3
+	maxScopeCountries = 3
 	ellipsis          = "…"
 	languagesToken    = "{languages}"
 )
@@ -58,7 +60,7 @@ func PostMessageKeys() []string {
 		MessageCompany, MessageLevel, MessageArea, MessageContract,
 		MessageWorkModel, MessageSalary, MessageCountryLanguage, MessageStack,
 		MessageSourceDate, MessageApplyLink, MessageSummary,
-		MessageLanguageWarning,
+		MessageLanguageWarning, MessageTitleWorldwide,
 	}
 }
 
@@ -76,7 +78,7 @@ func NewPostRenderer(messages Messages) (PostRenderer, error) {
 }
 
 func (r PostRenderer) Render(job domain.Job, evaluation domain.LanguageEvaluation) (Post, error) {
-	title, err := renderTitle(job)
+	title, err := r.renderTitle(job)
 	if err != nil {
 		return Post{}, err
 	}
@@ -115,9 +117,38 @@ func languageNames(languages []domain.ProgrammingLanguage) []string {
 	return names
 }
 
-func renderTitle(job domain.Job) (string, error) {
+func (r PostRenderer) scopeToken(location domain.Location) string {
+	if country, ok := location.Country(); ok {
+		return country.Code()
+	}
+	scope, ok := location.Scope()
+	if !ok {
+		return ""
+	}
+	switch scope.Kind() {
+	case domain.ScopeWorldwide:
+		return r.messages[MessageTitleWorldwide]
+	case domain.ScopeRegion:
+		return strings.ToUpper(string(scope.Region()))
+	default:
+		countries := scope.Countries()
+		shown := countries[:min(len(countries), maxScopeCountries)]
+		codes := make([]string, len(shown))
+		for i, country := range shown {
+			codes[i] = country.Code()
+		}
+		token := strings.Join(codes, "/")
+		if left := len(countries) - len(shown); left > 0 {
+			token += "+" + strconv.Itoa(left)
+		}
+		return token
+	}
+}
+
+func (r PostRenderer) renderTitle(job domain.Job) (string, error) {
 	names := languageNames(job.StackLanguages())
-	head := "[" + string(job.Level()) + "] " + string(job.Area())
+	head := "[" + strings.ToUpper(job.Language().Primary()) + "][" + r.scopeToken(job.Location()) + "] "
+	head += "[" + string(job.Level()) + "] " + string(job.Area())
 	if len(names) > 0 {
 		head += " · " + strings.Join(names[:min(len(names), maxTitleLanguages)], ", ")
 	}
@@ -146,7 +177,7 @@ func (r PostRenderer) assemble(job domain.Job, evaluation domain.LanguageEvaluat
 		r.line(MessageContract, string(job.ContractType())),
 		r.line(MessageWorkModel, string(job.WorkModel())),
 		r.line(MessageSalary, formatSalary(job.Salary())),
-		r.line(MessageCountryLanguage, job.Location().Text()+" / "+job.Language().Primary()),
+		r.line(MessageCountryLanguage, r.scopeToken(job.Location())+" / "+job.Language().Primary()),
 	}
 	if stack != "" {
 		lines = append(lines, r.line(MessageStack, stack))
