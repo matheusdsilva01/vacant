@@ -1,6 +1,6 @@
 # ADR-020: aggregators and job APIs with a developer key as sources
 
-Status: proposed
+Status: accepted
 Date: 2026-12-13
 
 ## Question
@@ -184,14 +184,16 @@ Example 1, accepted:
   title and company present, a link to the Careerjet page
   result:   figure, currency and period are present
 
-Example 2, rejected with salary-missing:
+Example 2, accepted with salary kind none:
   salary:   absent
-  result:   no salary, so the job is rejected
+  title and company present, a link to the Careerjet page
+  result:   the job is accepted and ranks below jobs with a salary
 ```
 
-R-003 of `specs/003-job-model/spec.md` makes the salary mandatory by default
-and configurable (`REQUIRE_SALARY`), so example 2 is rejected only while that
-setting is on. No product is rejected in this ADR for lacking a salary.
+On 2026-12-12 the maintainer decided that a job without a salary is accepted
+and ranks below the others, and that the switch for requiring a salary ceases
+to exist. The spec change is still pending. No product is rejected in this
+ADR for lacking a salary.
 
 ## Options
 
@@ -244,6 +246,11 @@ maintainer step to obtain a key and no spec change for a configuration key.
     issues to developers. Adzuna and Careerjet disallow all of their API
     host. This needs a decision recorded in ADR-007 or in a new ADR, and this
     ADR edits none.
+  - Adzuna is the only product whose terms allow this use (publishing its
+    listings with the Adzuna label and a link, a free key issued on sign-up,
+    a licence needed for revenue use). What blocks it is the robots.txt of
+    its API host and the size of the label. A written request to Adzuna
+    would settle both.
   - Read by hand the pages listed under "Unreadable pages".
   - If a product is accepted later, obtain its key by hand, then confirm
     the quotas, the Brazil coverage and the fields listed under gate 3.
@@ -252,12 +259,12 @@ maintainer step to obtain a key and no spec change for a configuration key.
 
 ## Not examined
 
-The bound of ten products beyond the two named was not reached, but the
-search found no more key-based aggregators that fit. These names were not
-examined: Himalayas, Jobicy, Remotive and Arbeitnow (ADR-014); Indeed and
-Glassdoor (ADR-018); LinkedIn (ADR-012); USAJOBS (United States federal jobs
-only); Greenhouse, Lever and Ashby (ATS boards per company, no key). A
-maintainer can ask for a new ADR for any of them.
+The bound of ten products beyond the two named was not reached, and no more
+were examined. These names were not examined: Himalayas, Jobicy, Remotive and
+Arbeitnow (ADR-014); Indeed and Glassdoor (ADR-018); LinkedIn (ADR-012);
+USAJOBS (United States federal jobs only); Greenhouse, Lever and Ashby (ATS
+boards per company, no key). A maintainer can ask for a new ADR for any of
+them.
 
 ## Checklist (ADR-007, section 10)
 
