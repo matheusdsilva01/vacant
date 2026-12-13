@@ -112,6 +112,53 @@ func TestSyncTagsRefusesOneExtraTagBecauseTheCatalogFillsTheForum(t *testing.T) 
 	}
 }
 
+func tagsBeforeTheContractTypesChanged() []string {
+	tags := make([]string, 0, 19)
+	for _, area := range domain.Areas() {
+		tags = append(tags, testkit.TagName(string(area)))
+	}
+	for _, workModel := range domain.WorkModels() {
+		tags = append(tags, testkit.TagName(string(workModel)))
+	}
+	return append(tags, "CLT", "PJ")
+}
+
+func TestSyncTagsRefusesAForumThatStillHasTheCLTAndPJTagsAndNamesThem(t *testing.T) {
+	old := tagsBeforeTheContractTypesChanged()
+	forum := testkit.NewFakeTagForum(old...)
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+
+	var tooMany *app.TooManyTagsError
+	if !errors.As(err, &tooMany) || len(report.Created) != 0 {
+		t.Fatalf("error = %v, want a TooManyTagsError and no tag created", err)
+	}
+	if tooMany.Needed != 22 || !slices.Equal(tooMany.Extra, []string{"CLT", "PJ"}) {
+		t.Fatalf("needed %d, extra %v, want 22 and [CLT PJ]", tooMany.Needed, tooMany.Extra)
+	}
+	if forum.AddCalls() != 0 || !slices.Equal(sorted(forum.TagNames()), sorted(old)) {
+		t.Fatalf("forum changed: %v after %d adds", forum.TagNames(), forum.AddCalls())
+	}
+}
+
+func TestSyncTagsFillsTheForumToTwentyOnceTheCLTAndPJTagsAreRemovedByHand(t *testing.T) {
+	old := tagsBeforeTheContractTypesChanged()
+	forum := testkit.NewFakeTagForum(old[:17]...)
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+	if err != nil || len(report.Created) != 3 {
+		t.Fatalf("Run = %+v, %v, want 3 created tags", report, err)
+	}
+	if !slices.Equal(sorted(forum.TagNames()), sorted(displayTags())) {
+		t.Fatalf("forum tags = %v, want the twenty display names", forum.TagNames())
+	}
+	again, err := syncTagsFor(t, forum).Run(t.Context())
+	if err != nil || len(again.Created) != 0 || len(forum.TagNames()) != 20 {
+		t.Fatalf("second Run = %+v, %v with %d tags, want nothing created and 20 tags",
+			again, err, len(forum.TagNames()))
+	}
+}
+
 func TestSyncTagsFailsBeforeChangingAnythingWhenTheForumCannotHoldTheTags(t *testing.T) {
 	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "T-backend")
 
