@@ -3,9 +3,8 @@
 Runbook to create the Discord application, the bot, the forum channel and the
 maintainer role that Vacant needs, to configure it and to start it on a test
 server (R-016 in `specs/002-foundations/spec.md`; R-008, R-015 and R-040 in
-`specs/004-publish-jobs/spec.md`). It does not cover hosting (ADR-017), the
-notification roles or the new tags: those update this runbook in their own
-issues.
+`specs/004-publish-jobs/spec.md`). It does not cover hosting (ADR-017) or
+the notification roles, which update this runbook in their own issue.
 
 Panel and menu names are checked against the official documentation. Each
 name that could not be checked is marked "not verified" and listed in the
@@ -71,7 +70,7 @@ Select only these bot permissions ([permissions][perms]):
 - **Embed Links.** The post body carries the apply link and the source
   link, and members read them as link previews.
 - **Manage Channels.** Editing a channel is the only way to change its
-  tags, and `/vacant setup` creates the 19 missing tags that way
+  tags, and `/vacant setup` creates the 20 missing tags that way
   (R-008, [modify channel][modchan]).
 - **Manage Threads.** The bot edits, closes, locks and deletes the posts of
   jobs that are gone (R-040). Discord requires it to set a post archived or
@@ -97,9 +96,9 @@ grant them again only in the permission list of the forum channel (step 4).
 2. In its permissions, give the bot role the six permissions of step 3.
    Let the everyone role view the forum but not create posts (Send Messages
    off), because only the bot publishes jobs.
-3. Leave the tag list empty. The bot creates the 19 tags (14 areas, 3 work
-   models and 2 contract types) when a maintainer runs `/vacant setup`
-   (R-008). Running it twice must still leave exactly 19 tags.
+3. Leave the tag list empty. The bot creates the 20 tags (14 areas, 3 work
+   models and 3 contract types) when a maintainer runs `/vacant setup`
+   (R-008). Running it twice must still leave exactly 20 tags.
 4. Do not turn on Require Tag for the forum. A post carries at most 4 tags
    (R-008), and the level lives in the title.
 
@@ -218,8 +217,14 @@ as in section 6.
 - [ ] With one key removed, the bot exits with status 1 and prints the
   `invalid config` line of section 6 that names the key.
 - [ ] After the bot starts, a member with the maintainer role runs
-  `/vacant setup` and the reply is `Forum ready: <n> tags created, <n> in
-  place.`; a second run creates none.
+  `/vacant setup` on an empty forum and the reply is `Forum ready: 20 tags
+  created, 20 in place.`; a second run replies `Forum ready: 0 tags created,
+  20 in place.`, so the forum has exactly 20 tags.
+- [ ] With the forum already holding tags named `CLT` and `PJ`,
+  `/vacant setup` replies `The forum would pass 20 tags. Nothing was changed.
+  Remove these tags by hand and run the command again: CLT, PJ.` and
+  changes nothing (R-008). After a maintainer deletes both tags, setup
+  succeeds and the forum has 20 tags.
 - [ ] A member without the maintainer role runs `/vacant setup` and the reply
   is `Only the maintainer role can use this command.`; nothing changes.
 - [ ] With a permission of step 3 removed from the forum, `/vacant setup`
