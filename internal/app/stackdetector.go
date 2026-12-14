@@ -14,8 +14,9 @@ import (
 var ErrInvalidStackAliases = errors.New("invalid stack aliases")
 
 type AliasSet struct {
-	Names []string
-	Exact []string
+	Names    []string
+	Exact    []string
+	Fallback bool
 }
 
 type StackAliases struct {
@@ -34,47 +35,52 @@ type stackAlias struct {
 	open  bool
 }
 
+type aliasEntry struct {
+	aliases  []stackAlias
+	fallback bool
+}
+
 type StackDetector struct {
-	languages  map[domain.ProgrammingLanguage][]stackAlias
-	frameworks map[domain.Framework][]stackAlias
+	languages  map[domain.ProgrammingLanguage]aliasEntry
+	frameworks map[domain.Framework]aliasEntry
 }
 
 func NewStackDetector(aliases StackAliases) (*StackDetector, error) {
-	languages, err := compileStackAliases("language", aliases.Languages, domain.ProgrammingLanguages())
+	languages, err := compileAliases(ErrInvalidStackAliases, "language", aliases.Languages, domain.ProgrammingLanguages())
 	if err != nil {
 		return nil, err
 	}
-	frameworks, err := compileStackAliases("framework", aliases.Frameworks, domain.Frameworks())
+	frameworks, err := compileAliases(ErrInvalidStackAliases, "framework", aliases.Frameworks, domain.Frameworks())
 	if err != nil {
 		return nil, err
 	}
 	return &StackDetector{languages: languages, frameworks: frameworks}, nil
 }
 
-func compileStackAliases[K ~string](kind string, in map[K]AliasSet, catalog []K) (map[K][]stackAlias, error) {
+func compileAliases[K ~string](invalid error, kind string, in map[K]AliasSet, catalog []K) (map[K]aliasEntry, error) {
 	for _, key := range slices.Sorted(maps.Keys(in)) {
 		if !slices.Contains(catalog, key) {
-			return nil, fmt.Errorf("%w: %s %q is not in the catalog", ErrInvalidStackAliases, kind, key)
+			return nil, fmt.Errorf("%w: %s %q is not in the catalog", invalid, kind, key)
 		}
 	}
-	out := make(map[K][]stackAlias, len(catalog))
+	out := make(map[K]aliasEntry, len(catalog))
 	owner := map[string]K{}
 	for _, value := range catalog {
 		compiled, err := compileAliasSet(in[value])
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s %q: %w", ErrInvalidStackAliases, kind, value, err)
+			return nil, fmt.Errorf("%w: %s %q: %w", invalid, kind, value, err)
 		}
 		if len(compiled) == 0 {
-			return nil, fmt.Errorf("%w: %s %q has no alias", ErrInvalidStackAliases, kind, value)
+			return nil, fmt.Errorf("%w: %s %q has no alias", invalid, kind, value)
 		}
 		for _, alias := range compiled {
 			key := aliasKey(alias)
 			if first, taken := owner[key]; taken {
-				return nil, fmt.Errorf("%w: %q names both %s %q and %q", ErrInvalidStackAliases, alias.text, kind, first, value)
+				return nil, fmt.Errorf("%w: %q names both %s %q and %q", invalid, alias.text, kind, first, value)
 			}
 			owner[key] = value
 		}
-		out[value] = compiled
+		out[value] = aliasEntry{aliases: compiled, fallback: in[value].Fallback}
 	}
 	return out, nil
 }
@@ -119,14 +125,14 @@ func (d *StackDetector) Detect(text string) Stack {
 	lowered := strings.ToLower(normalized)
 	var stack Stack
 	for _, framework := range domain.Frameworks() {
-		aliases := d.frameworks[framework]
+		aliases := d.frameworks[framework].aliases
 		if mentionsAny(normalized, lowered, aliases) {
 			stack.Frameworks = append(stack.Frameworks, framework)
 		}
 		normalized, lowered = maskAll(normalized, lowered, aliases)
 	}
 	for _, language := range domain.ProgrammingLanguages() {
-		if mentionsAny(normalized, lowered, d.languages[language]) {
+		if mentionsAny(normalized, lowered, d.languages[language].aliases) {
 			stack.Languages = append(stack.Languages, language)
 		}
 	}
