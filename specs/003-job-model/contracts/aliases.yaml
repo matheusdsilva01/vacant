@@ -1,0 +1,50 @@
+# Synonyms for the extractors (R-006), open to contributions. The loader in
+# internal/adapters/config builds the stack detector from this file and fails
+# when a language or framework is outside the Go catalogs, when a catalog
+# value has no alias, or when one text names two values.
+#
+# languages and frameworks: one entry per catalog value.
+#   names: texts matched without regard to case, on word boundaries. A
+#     trailing * lets the text continue, so "@nestjs/*" matches
+#     "@nestjs/core". Runs of white space in a text match any white space.
+#   exact: texts matched with the case given, on word boundaries. Use it for
+#     a word that is also plain English or a single letter: "Go" matches
+#     "Go developer" and not "let us go home". A one-letter text is never
+#     followed by + or #, so "C" does not match "C++" or "C#".
+#   A text that follows a dot with no space never matches, so "Nest.js" and
+#   "Vue.js" do not name JavaScript and "Main.java" does not name Java.
+languages:
+  SQL:
+    names: ["sql", "t-sql", "pl/sql"]
+  Rust:
+    names: ["rust"]
+  C:
+    exact: ["C"]
+  "C++":
+    names: ["c++", "cpp"]
+  "C#":
+    names: ["c#", "csharp"]
+  Java:
+    names: ["java"]
+  Kotlin:
+    names: ["kotlin"]
+  Go:
+    names: ["golang"]
+    exact: ["Go"]
+  Elixir:
+    names: ["elixir"]
+  Lua:
+    names: ["lua"]
+  Python:
+    names: ["python", "py"]
+  TypeScript:
+    names: ["typescript", "ts"]
+  JavaScript:
+    names: ["javascript", "js"]
+  PHP:
+    names: ["php"]
+  Ruby:
+    names: ["ruby", "rb"]
+frameworks:
+  Nest.js:
+    names: ["nestjs", "nest.js", "nest js", "@nestjs/*"]
