@@ -17,9 +17,9 @@
   the looser check; the `Job` stays the stricter one and is the source of
   truth.
 - `aliases.yaml` holds the synonyms of the extractors and is open to
-  contributions. It has a `languages` and a `frameworks` section for the stack
-  detector of R-006; the loader is `LoadStackAliases` in
-  `internal/adapters/config`, and its tests load this file, build the
-  detector and check that every catalog language and framework has an alias.
-  The extractor of area, level, contract and work model adds its own
-  sections.
+  contributions. The sections `languages` and `frameworks` feed the stack
+  detector of R-006 (`LoadStackAliases`); the sections `areas`, `levels`,
+  `contract_types` and `work_models` feed the classifier of R-001 and R-002
+  (`LoadClassifierAliases`). Both loaders are in `internal/adapters/config`,
+  and their tests load this file, build the detector and the classifier, and
+  check that every catalog value has an alias.

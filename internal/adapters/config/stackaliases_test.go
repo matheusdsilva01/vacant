@@ -131,7 +131,7 @@ func TestParseStackAliasesRejectsInvalidFiles(t *testing.T) {
 		{"the same language twice", "languages:\n  Java:\n    names: [java]\n  java:\n    names: [jvm]\n", nil},
 		{"unknown field", "languages:\n  Java:\n    names: [java]\n    nicknames: [coffee]\n", nil},
 		{"not yaml", "languages: [", nil},
-		{"unknown section", "areas:\n  backend:\n    names: [backend]\n", nil},
+		{"unknown section", "salaries:\n  fixed:\n    names: [fixed]\n", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
