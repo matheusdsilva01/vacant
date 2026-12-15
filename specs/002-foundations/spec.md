@@ -56,9 +56,11 @@ release. Milestones: M1 and M5.
   at start. Secrets use a type that prints as redacted. The bot fails fast on
   missing required settings.
 - **Variables:** `DISCORD_TOKEN` is required and is a secret.
-  `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_MAINTAINER_ROLE_ID` and
-  `DISCORD_APPLICATION_ID` are required, are not secrets and each holds a
-  positive Discord id. `MESSAGE_LOCALE` is optional, defaults to `pt-BR` and
+  `DISCORD_FORUM_CHANNEL_ID` and `DISCORD_APPLICATION_ID` are required, are
+  not secrets and each holds a positive Discord id. No variable holds a role
+  for the administrative commands: R-015 of
+  `specs/004-publish-jobs/spec.md` limits them by the Administrator
+  permission. `MESSAGE_LOCALE` is optional, defaults to `pt-BR` and
   accepts `pt-BR` or `en` (R-018); changing it after the forum setup makes
   the tag display names new tags (ADR-005), and the old tags stay as
   extras because the sync never deletes a tag (R-008).
@@ -80,6 +82,9 @@ release. Milestones: M1 and M5.
 - **Acceptance:**
   - Given a missing token, then the process exits non-zero with a message
     naming the variable and never printing a secret.
+  - Given `DISCORD_TOKEN`, `DISCORD_FORUM_CHANNEL_ID` and
+    `DISCORD_APPLICATION_ID` and no other variable, then the configuration
+    loads.
   - Given `DISCORD_NOTIFY_ROLES` with `area:backend=111,level:senior=222`,
     then the configuration holds the role 111 for the area `backend` and the
     role 222 for the level `senior` and none for any other value.

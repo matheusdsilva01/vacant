@@ -211,9 +211,38 @@ template and a small, stable set of tags. Milestone: M2.
 ### R-015 — Command permissions
 
 - **Requirement:** Administrative commands (`/vacant ...`) are limited to the
-  maintainer role configured for the guild.
-- **Acceptance:** Given a member without the role, then the command answers
-  with a refusal and changes nothing.
+  members who have the Administrator permission in the guild. The owner of
+  the guild counts as an administrator. Any administrator can run
+  `/vacant setup`. The limit needs no configured role id and no gateway
+  intent.
+- **Registration:** The bot registers `/vacant` with
+  `default_member_permissions` set to the Administrator bit (`"8"`), so by
+  default Discord offers the command only to administrators. The
+  administrators of a guild can change who sees a command in the settings
+  of the guild, so the registration is not what guards the command.
+- **Check in the bot:** The check in the bot guards the command. Each
+  interaction of a command in a guild carries the permissions of the
+  invoking member in `member.permissions`, computed by Discord with the
+  overwrites of the channel; Discord gives the owner and every member with
+  Administrator all permissions. The bot runs the command only when that
+  set holds the Administrator bit. Otherwise, and when the interaction has
+  no member, it answers with the text of the bundle key `command.refused`
+  (R-018) and changes nothing.
+- **Acceptance:**
+  - Given the registration of `/vacant`, then its
+    `default_member_permissions` is `"8"`.
+  - Given a member whose permissions hold the Administrator bit, when the
+    member runs `/vacant setup`, then the command runs.
+  - Given the owner of the guild, when the owner runs `/vacant setup`, then
+    the command runs.
+  - Given a member without the Administrator permission, then the command
+    answers with the text of `command.refused` and changes nothing, even
+    when the settings of the guild let that member see the command.
+  - Given an interaction with no member, then the command answers with the
+    text of `command.refused` and changes nothing.
+  - Given a bot that identifies with no gateway intent and a configuration
+    with no role id, when an administrator runs `/vacant setup`, then the
+    command runs, and when another member runs it, then it is refused.
 
 ### R-018 — Messages and locales
 
