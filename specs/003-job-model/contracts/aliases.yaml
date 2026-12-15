@@ -1,0 +1,121 @@
+# Synonyms for the extractors (R-002, R-006), open to contributions. The
+# loaders in internal/adapters/config build the stack detector and the
+# classifier from this file. A loader fails when a key is outside the Go
+# catalogs, when a catalog value has no alias, or when one text names two
+# values of the same section.
+#
+# languages and frameworks: stack detector (R-006).
+# areas, levels, contract_types and work_models: classifier (R-001, R-002).
+#   Each takes the keys of its catalog in contracts/catalogs.yaml. A text
+#   names a field only when it names exactly one value of it: "Backend and
+#   Frontend" leaves the area unknown, and a job with an unknown required
+#   field is rejected later, never guessed. Keep every text in ASCII, with
+#   no accents: the classifier folds the accents of the posting first, so
+#   "estagio" also matches the accented spelling.
+#   fallback: true marks a generic value that yields to a specific one of
+#   the same field. "Backend Software Engineer" is backend because
+#   software-engineer is a fallback; "Software Engineer" alone is
+#   software-engineer.
+#
+# Every section is one entry per catalog value.
+#   names: texts matched without regard to case, on word boundaries. A
+#     trailing * lets the text continue, so "@nestjs/*" matches
+#     "@nestjs/core". Runs of white space in a text match any white space.
+#   exact: texts matched with the case given, on word boundaries. Use it for
+#     a word that is also plain English or a single letter: "Go" matches
+#     "Go developer" and not "let us go home". A one-letter text is never
+#     followed by + or #, so "C" does not match "C++" or "C#".
+#   A text that follows a dot with no space never matches, so "Nest.js" and
+#   "Vue.js" do not name JavaScript and "Main.java" does not name Java.
+languages:
+  SQL:
+    names: ["sql", "t-sql", "pl/sql"]
+  Rust:
+    names: ["rust"]
+  C:
+    exact: ["C"]
+  "C++":
+    names: ["c++", "cpp"]
+  "C#":
+    names: ["c#", "csharp"]
+  Java:
+    names: ["java"]
+  Kotlin:
+    names: ["kotlin"]
+  Go:
+    names: ["golang"]
+    exact: ["Go"]
+  Elixir:
+    names: ["elixir"]
+  Lua:
+    names: ["lua"]
+  Python:
+    names: ["python", "py"]
+  TypeScript:
+    names: ["typescript", "ts"]
+  JavaScript:
+    names: ["javascript", "js"]
+  PHP:
+    names: ["php"]
+  Ruby:
+    names: ["ruby", "rb"]
+frameworks:
+  Nest.js:
+    names: ["nestjs", "nest.js", "nest js", "@nestjs/*"]
+areas:
+  backend:
+    names: ["backend", "back-end", "back end"]
+  frontend:
+    names: ["frontend", "front-end", "front end"]
+  fullstack:
+    names: ["fullstack", "full-stack", "full stack"]
+  gamedev:
+    names: ["gamedev", "game dev", "game developer", "game development", "desenvolvedor de jogos", "desenvolvimento de jogos"]
+  mobile:
+    names: ["mobile", "android", "ios", "react native", "flutter"]
+  devops:
+    names: ["devops", "dev ops", "dev-ops"]
+  cloud:
+    names: ["cloud engineer", "cloud developer", "cloud engineering", "engenheiro de cloud", "engenheiro cloud"]
+  infra-sre:
+    names: ["sre", "site reliability", "infra engineer", "infrastructure engineer", "engenheiro de infraestrutura", "analista de infraestrutura"]
+  security:
+    names: ["security", "seguranca", "appsec", "infosec", "cybersecurity", "ciberseguranca", "pentest", "pentester"]
+  qa:
+    names: ["qa", "quality assurance", "tester", "test engineer", "sdet", "analista de testes", "analista de qualidade"]
+  low-level:
+    names: ["low-level", "low level", "embedded", "firmware", "kernel", "systems programming", "baixo nivel"]
+  crypto-web3:
+    names: ["web3", "web 3", "blockchain", "crypto", "solidity", "smart contract", "smart contracts", "defi"]
+  architect:
+    names: ["architect", "arquiteto", "arquiteta"]
+  software-engineer:
+    names: ["software engineer", "software developer", "software engineering", "engenheiro de software", "engenheira de software", "desenvolvedor de software", "desenvolvedora de software", "swe"]
+    fallback: true
+levels:
+  intern:
+    names: ["intern", "internship", "estagio", "estagiario", "estagiaria"]
+  trainee:
+    names: ["trainee"]
+  junior:
+    names: ["junior", "jr", "entry level", "entry-level"]
+  mid:
+    names: ["mid", "mid-level", "mid level", "midlevel", "intermediate", "pleno", "intermediario", "intermediaria"]
+  senior:
+    names: ["senior", "sr"]
+  specialist:
+    names: ["specialist", "especialista", "staff engineer", "principal engineer"]
+contract_types:
+  employee:
+    names: ["clt", "employee", "carteira assinada", "efetivo", "efetiva"]
+  contractor:
+    names: ["pj", "contractor", "pessoa juridica", "freelance", "freelancer", "b2b"]
+  internship:
+    names: ["internship", "intern", "estagio", "estagiario", "estagiaria"]
+work_models:
+  remote:
+    names: ["remote", "remoto", "remota", "home office", "work from home", "wfh", "trabalho remoto"]
+  hybrid:
+    names: ["hybrid", "hibrido", "hibrida", "semipresencial", "semi-presencial"]
+  onsite:
+    names: ["onsite", "on-site", "on site", "presencial", "in-office", "in office", "in person"]
