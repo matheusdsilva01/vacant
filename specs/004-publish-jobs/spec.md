@@ -77,6 +77,50 @@ template and a small, stable set of tags. Milestone: M2.
   the sync keeps them, never applies them to a post and never deletes them.
   Because they take two slots, setup fails and names them, and a maintainer
   removes them by hand before running setup again.
+- **Tag emoji:** Each of the 20 tags has one standard Unicode emoji that
+  suggests its meaning, and no two tags share one. A tag never gets a
+  custom emoji of a guild. A forum tag holds an emoji in two fields,
+  `emoji_id` (the id of a custom emoji of the guild) and `emoji_name` (the
+  Unicode character of the emoji), and at most one of them may be non-null
+  ([Discord, Forum Tag Object](https://docs.discord.com/developers/resources/channel#forum-tag-object)).
+  The bot sets `emoji_name` to the character and leaves `emoji_id` null.
+  Every emoji is one code point that is an emoji by default, with no
+  variation selector and no joiner. The table, by tag:
+  - `backend`: `U+1F529` nut and bolt, the machinery behind the screen.
+  - `frontend`: `U+1F3A8` artist palette, the visual interface.
+  - `fullstack`: `U+1F95E` pancakes, a full stack.
+  - `gamedev`: `U+1F3AE` video game.
+  - `mobile`: `U+1F4F1` mobile phone.
+  - `devops`: `U+1F680` rocket, shipping and deploying.
+  - `cloud`: `U+26C5` sun behind cloud.
+  - `infra-sre`: `U+1F9F1` brick, the base everything runs on.
+  - `security`: `U+1F512` lock.
+  - `qa`: `U+1F41B` bug, what testing finds.
+  - `low-level`: `U+1F50C` electric plug, close to the hardware.
+  - `crypto-web3`: `U+1F517` link symbol, the chain of blocks.
+  - `architect`: `U+1F4D0` triangular ruler, drawing the design.
+  - `software-engineer`: `U+1F4BB` personal computer.
+  - `remote`: `U+1F3E0` house building, work from home.
+  - `hybrid`: `U+1F504` anticlockwise downwards and upwards open circle
+    arrows, back and forth between home and office.
+  - `onsite`: `U+1F3E2` office building.
+  - `employee`: `U+1F4BC` briefcase.
+  - `contractor`: `U+1F91D` handshake, an agreement between parties.
+  - `internship`: `U+1F393` graduation cap.
+- **Where the emoji is kept:** The emoji does not depend on the locale:
+  the name of a tag comes from the bundle (R-018), and its emoji is the
+  same in every locale. The table is kept in one place, the contract
+  `contracts/tag-emoji.yaml`, next to the bundles that name the tags. It
+  maps the bundle key of each tag (`post.tag.area.backend`) to its code
+  point written in ASCII (`U+1F529`). The character itself is in no file
+  of the repository (ER-002): the bot builds it from the code point when it
+  sends the tag, and a Go test writes it as an escape (`\U0001F529`).
+- **Existing tags:** Setup sets the emoji of a tag of the 20 only when it
+  creates the tag, or when it finds the tag by its name with both emoji
+  fields null. It never replaces an emoji that is already set, standard or
+  custom, because a maintainer chose it: such a tag is kept as it is. Setup
+  never sets or changes the emoji of an extra tag. When setup fails before
+  changing anything, it sets no emoji either.
 - **Acceptance:**
   - Given an empty forum, when `/vacant setup` runs twice, then the forum
     has exactly 20 tags. Given a job, then its post has at most 4 tags.
@@ -84,6 +128,23 @@ template and a small, stable set of tags. Milestone: M2.
     then it changes nothing and names the tags `CLT` and `PJ`. Given the
     same forum after a maintainer removed those two, when setup runs, then
     the forum has exactly 20 tags.
+  - Given `contracts/tag-emoji.yaml`, then it has one entry for each of the
+    20 tag keys and no other, each value is one code point of the table
+    above, written as `U+` and hex digits, and no value is repeated.
+  - Given an empty forum, when `/vacant setup` runs, then every tag is
+    created with `emoji_name` set to the character of its code point and
+    `emoji_id` null.
+  - Given an empty forum, when setup runs once with `en` and once with
+    `pt-BR` on another empty forum, then each tag has the same emoji in
+    both, and only its name differs.
+  - Given a tag of the 20 that exists by name with no emoji, when setup
+    runs, then the tag gets the emoji of the table and keeps its id.
+  - Given a tag of the 20 that exists by name with another standard emoji
+    or with a custom emoji, when setup runs, then its emoji is unchanged.
+  - Given the forum after setup, when setup runs again, then no tag
+    changes.
+  - Given an extra tag, with or without an emoji, when setup runs, then its
+    emoji is unchanged.
 
 ### R-037 — Notification roles
 
@@ -259,6 +320,9 @@ template and a small, stable set of tags. Milestone: M2.
 
 - Q4 (2026-11-30): repository text is English; the bot speaks pt-BR, and the
   bundles are ready for English and Spanish (R-018).
+- Pending maintainer approval: the emoji table of R-008, and the rule that
+  setup sets an emoji only on a tag it creates or finds without one and
+  never replaces an emoji already set.
 
 ## 4. Decisions as ADRs
 
@@ -270,3 +334,5 @@ template and a small, stable set of tags. Milestone: M2.
 
 - `contracts/messages/`: the locale bundles (`pt-BR` default, `en`; room
   for `es`). Accented text lives only here.
+- `contracts/tag-emoji.yaml`: the emoji of each forum tag, by bundle key, as
+  an ASCII code point (R-008). It does not depend on the locale.
