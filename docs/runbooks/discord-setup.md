@@ -1,9 +1,14 @@
 # Discord setup
 
 Runbook to create the Discord application, the bot, the forum channel and the
-maintainer role that Vacant needs (R-016 in `specs/002-foundations/spec.md`;
-R-008 and R-015 in `specs/004-publish-jobs/spec.md`). It does not cover
-hosting (ADR-017).
+maintainer role that Vacant needs, to configure it and to start it on a test
+server (R-016 in `specs/002-foundations/spec.md`; R-008, R-015 and R-040 in
+`specs/004-publish-jobs/spec.md`). It does not cover hosting (ADR-017) or
+the notification roles, which update this runbook in their own issue.
+
+Panel and menu names are checked against the official documentation. Each
+name that could not be checked is marked "not verified" and listed in the
+section "Names checked against the documentation".
 
 Do the steps in a throwaway server first, then repeat them in the real one.
 Never paste a real token, a client secret or a real id into the repository,
@@ -32,9 +37,9 @@ in angle brackets.
 5. If the token ever appears in a commit, a log or a chat, reset it at once
    in the same page. The old token stops working.
 
-The application page also shows an Application ID and a Public Key. They are
-not secrets, but this runbook does not need them, so do not copy them into
-the repository.
+The General Information page of the application shows the Application ID,
+which the bot needs as `DISCORD_APPLICATION_ID` (section 6). It is not a
+secret. The page also shows a Public Key, which the bot does not use.
 
 ## 2. Gateway intents
 
@@ -65,13 +70,17 @@ Select only these bot permissions ([permissions][perms]):
 - **Embed Links.** The post body carries the apply link and the source
   link, and members read them as link previews.
 - **Manage Channels.** Editing a channel is the only way to change its
-  tags, and `/vacant setup` creates the 19 missing tags that way
+  tags, and `/vacant setup` creates the 20 missing tags that way
   (R-008, [modify channel][modchan]).
+- **Manage Threads.** The bot edits, closes, locks and deletes the posts of
+  jobs that are gone (R-040). Discord requires it to set a post archived or
+  locked and to delete a post, and only holders of it can unarchive a locked
+  post, so without it the bot cannot edit a post it has already locked
+  ([modify channel][modchan], [delete or close channel][delchan]). A job
+  that is not gone never has its post touched.
 
-Do not select Administrator, Manage Server, Manage Roles, Manage Threads or
-Manage Messages. The bot needs none of them. If a maintainer later marks a
-tag as moderated, Manage Threads becomes necessary to apply it; keep the
-tags unmoderated to avoid that.
+Do not select Administrator, Manage Server, Manage Roles or Manage Messages.
+The bot needs none of them.
 
 Open the generated URL, choose the server and confirm. Manage Channels is a
 permission that Discord guards with two-factor authentication when the
@@ -84,12 +93,12 @@ grant them again only in the permission list of the forum channel (step 4).
 ## 4. Create the forum channel
 
 1. Create a channel of type Forum, for example `jobs`.
-2. In its permissions, give the bot role the five permissions of step 3.
+2. In its permissions, give the bot role the six permissions of step 3.
    Let the everyone role view the forum but not create posts (Send Messages
    off), because only the bot publishes jobs.
-3. Leave the tag list empty. The bot creates the 19 tags (14 areas, 3 work
-   models and 2 contract types) when a maintainer runs `/vacant setup`
-   (R-008). Running it twice must still leave exactly 19 tags.
+3. Leave the tag list empty. The bot creates the 20 tags (14 areas, 3 work
+   models and 3 contract types) when a maintainer runs `/vacant setup`
+   (R-008). Running it twice must still leave exactly 20 tags.
 4. Do not turn on Require Tag for the forum. A post carries at most 4 tags
    (R-008), and the level lives in the title.
 
@@ -106,28 +115,166 @@ configured for the guild (R-015).
 3. Assign it to the people who may run `/vacant setup`.
 4. A member without the role gets a refusal, and nothing changes.
 
-How the bot learns which role is the maintainer role is defined by R-015 and
-its implementing issue. Do not write a role id in the repository; pass it
-through the configuration that issue defines.
+The bot learns which role is the maintainer role from
+`DISCORD_MAINTAINER_ROLE_ID` (section 6). Do not write a role id in the
+repository.
 
-## 6. Check the result
+## 6. Configure and start the bot
 
-Run this checklist in the throwaway server and tell a maintainer about
-any gap. The last two items can only be checked once the `/vacant setup`
-command exists; the first four are checked now.
+The bot reads its configuration from environment variables when it starts
+and stops with an error if one is missing or invalid (R-016). Nothing is
+read from a file, so keep the values out of the repository: set them in your
+shell or in the secret store of the host. The values below are placeholders.
+
+### The keys
+
+- `DISCORD_TOKEN`. Required. A secret: it is never printed, and an error
+  message never repeats a value. Source: the token of step 1, shown once
+  after Reset Token on the Bot page.
+- `DISCORD_FORUM_CHANNEL_ID`. Required. Not a secret. A positive integer.
+  Source: the id of the forum channel of step 4. Turn on Developer Mode
+  (User Settings, Advanced), then right-click the channel and choose Copy
+  Channel ID.
+- `DISCORD_MAINTAINER_ROLE_ID`. Required. Not a secret. A positive integer.
+  Source: the id of the `Vacant Maintainer` role of step 5. With Developer
+  Mode on, right-click the role in Server Settings, Roles, and choose Copy
+  Role ID (not verified: the menu name is not in the documentation read).
+- `DISCORD_APPLICATION_ID`. Required. Not a secret. A positive integer.
+  Source: the Application ID on the General Information page of the
+  application in the Developer Portal.
+- `MESSAGE_LOCALE`. Optional. Not a secret. Accepts `pt-BR` or `en`.
+  Default: `pt-BR`. It chooses the language of the posts, the tag names and
+  the replies of the commands.
+
+Changing `MESSAGE_LOCALE` after `/vacant setup` makes the tag names new tags.
+Setup never deletes a tag, so the tags of the old language stay as extras. The
+forum has no free slot, so setup then fails before changing anything and names
+the extra tags (R-008). Remove them by hand, then run setup again.
+
+### What the bot prints when a key is wrong
+
+The bot checks the keys in the order of the list above, prints one line of
+JSON on standard output for the first problem and exits with status 1. The
+line has `"msg":"invalid config"` and an `error` field, plus a `time` and a
+`level`. The `error` field is one of these, with the name of the key:
+
+- A key that is missing or empty:
+  `config: variable DISCORD_TOKEN is required but missing`. The same line
+  exists for `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_MAINTAINER_ROLE_ID` and
+  `DISCORD_APPLICATION_ID`.
+- An id that is not a positive integer, for example `abc` or `0`:
+  `config: variable DISCORD_FORUM_CHANNEL_ID must be a Discord id, a positive
+  integer`. The same line exists for `DISCORD_MAINTAINER_ROLE_ID` and
+  `DISCORD_APPLICATION_ID`.
+- A locale that is neither `pt-BR` nor `en`:
+  `config: variable MESSAGE_LOCALE must be pt-BR or en`.
+
+### Run the bot locally
+
+On a clean machine:
+
+1. Install Go. The version is the `go` line of `go.mod`.
+
+2. Clone the repository and enter it:
+
+   ```bash
+   git clone https://github.com/voidxpurple/vacant.git
+   cd vacant
+   ```
+
+3. Set the variables in a bash or zsh shell. `read -rs` keeps the token out
+   of the screen and of the shell history:
+
+   ```bash
+   read -rs DISCORD_TOKEN && export DISCORD_TOKEN
+   export DISCORD_FORUM_CHANNEL_ID=<forum-channel-id>
+   export DISCORD_MAINTAINER_ROLE_ID=<maintainer-role-id>
+   export DISCORD_APPLICATION_ID=<application-id>
+   export MESSAGE_LOCALE=en
+   ```
+
+4. Start the bot:
+
+   ```bash
+   go run ./cmd/vacant
+   ```
+
+The first log line is `"msg":"bot starting"`. `Ctrl+C` (or SIGTERM) stops it
+cleanly with `"msg":"bot stopped"`. For the checks below, `MESSAGE_LOCALE=en`
+makes the replies match the quoted text; the default is `pt-BR`.
+
+## 7. Check the result
+
+Run this checklist in the throwaway server and tell a maintainer about any
+gap. The first four items need no running bot; the rest need the bot started
+as in section 6.
 
 - [ ] The bot appears in the member list and is offline until it runs.
-- [ ] The bot role has exactly the five permissions above and no others.
+- [ ] The bot role has exactly the six permissions above and no others.
 - [ ] The forum channel exists and everyone else cannot create posts.
 - [ ] `git grep` finds no token, no client secret and no real id in the
   repository.
-- [ ] After the bot starts, `/vacant setup` creates 19 tags; a second run
-  creates none.
-- [ ] A member without the maintainer role is refused by `/vacant setup`.
+- [ ] With one key removed, the bot exits with status 1 and prints the
+  `invalid config` line of section 6 that names the key.
+- [ ] After the bot starts, a member with the maintainer role runs
+  `/vacant setup` on an empty forum and the reply is `Forum ready: 20 tags
+  created, 20 in place.`; a second run replies `Forum ready: 0 tags created,
+  20 in place.`, so the forum has exactly 20 tags.
+- [ ] With the forum already holding tags named `CLT` and `PJ`,
+  `/vacant setup` replies `The forum would pass 20 tags. Nothing was changed.
+  Remove these tags by hand and run the command again: CLT, PJ.` and
+  changes nothing (R-008). After a maintainer deletes both tags, setup
+  succeeds and the forum has 20 tags.
+- [ ] A member without the maintainer role runs `/vacant setup` and the reply
+  is `Only the maintainer role can use this command.`; nothing changes.
+- [ ] With a permission of step 3 removed from the forum, `/vacant setup`
+  replies `The bot is missing these permissions in the forum: <names>.
+  Nothing was changed.` The current build checks the first five
+  permissions of step 3; the check for Manage Threads that R-040 asks for is
+  not in the build yet, so check that permission by hand.
+- [ ] `/vacant preview` shows a sample post and publishes nothing.
+
+## Names checked against the documentation
+
+Checked on 2026-12-13 against the pages in "Sources". The Developer Portal
+and the Discord client are not public pages, so only what the documentation
+names can be checked.
+
+Verified:
+
+- The Bot page and its Reset Token button, and the Application ID on the
+  General Information page (getting started guide).
+- The Installation page, Install Link, Default Install Settings and Guild
+  Install, where the scopes `bot` and `applications.commands` are added and a
+  Permissions menu appears for the bot scope (getting started guide).
+- Developer Mode under User Settings, Advanced, and the menu items Copy
+  Channel ID and Copy Server ID (Discord support article).
+- The permission `MANAGE_THREADS`, and the rules that setting a post
+  archived or locked, unarchiving a locked post and deleting a thread need
+  it (channel resource and permissions pages).
+- The privileged intent Message Content (gateway page).
+
+Not verified:
+
+- The OAuth2 page and its URL Generator, used in step 3: the documentation
+  read describes the Installation page instead. Use whichever builds an
+  invite link with the same scopes and permissions.
+- The Public Bot switch of step 1: the documentation read names the
+  application field `bot_public` ("when false, only the app owner can add the
+  app to guilds"), not the label of the switch.
+- The labels Presence, Server Members and Message Content of the intent
+  switches in step 2: the documentation names the intents, not the labels.
+- The labels of the permissions in the invite screen (View Channel, Send
+  Messages, Send Messages in Threads, Embed Links, Manage Channels, Manage
+  Threads): the documentation gives the constants, such as `VIEW_CHANNEL`
+  and `MANAGE_THREADS`, not the labels of the screen.
+- Copy Role ID in the role menu (step 6).
+- The Create button of step 1 and the Reset Token confirmation.
 
 ## Sources
 
-Accessed 2026-12-10.
+Accessed 2026-12-10, and 2026-12-13 for the pages added with the names
+above.
 
 - Discord developer documentation, Gateway and intents:
   <https://docs.discord.com/developers/events/gateway>
@@ -137,6 +284,12 @@ Accessed 2026-12-10.
   <https://docs.discord.com/developers/topics/permissions>
 - Channel resource (forum, tags, start thread, modify channel):
   <https://docs.discord.com/developers/resources/channel>
+- Getting started guide:
+  <https://docs.discord.com/developers/quick-start/getting-started>
+- Application resource:
+  <https://docs.discord.com/developers/resources/application>
+- Where to find an ID, Developer Mode (Discord support):
+  <https://support.discord.com/hc/en-us/articles/206346498>
 
 [portal]: https://discord.com/developers/applications
 [intents]: https://docs.discord.com/developers/events/gateway#privileged-intents
@@ -144,3 +297,4 @@ Accessed 2026-12-10.
 [perms]: https://docs.discord.com/developers/topics/permissions
 [forum]: https://docs.discord.com/developers/resources/channel#start-thread-in-forum-or-media-channel
 [modchan]: https://docs.discord.com/developers/resources/channel#modify-channel
+[delchan]: https://docs.discord.com/developers/resources/channel
