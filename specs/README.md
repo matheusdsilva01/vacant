@@ -70,7 +70,7 @@ issue is standalone: there are no parent issues and no sub-issues.
 - **M5 Release v0.1.0.**
   - ST-09: the bot is observable, documented and releasable.
 - **M6 Later.**
-  - ST-10: ideas after v1 (career pages, expiry, English locale, hosting).
+  - ST-10: ideas after v1 (career pages, expiry, hosting).
 
 ## What a developer does with an issue
 

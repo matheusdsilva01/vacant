@@ -13,7 +13,7 @@ Milestone: M4.
 
 ### R-014 — Search command
 
-- **Requirement:** `/vagas buscar` filters by area, level, work model,
+- **Requirement:** `/jobs search` filters by area, level, work model,
   contract, programming language, currency, country, minimum salary and
   keyword. Results are ephemeral, limited to ten per page, and link to the
   forum posts. They are sorted by three keys in this order: priority
@@ -21,6 +21,12 @@ Milestone: M4.
   `none`), then newest first. A job that is gone (R-039 of
   `specs/005-collect-jobs/spec.md`) is never returned, whatever the filters.
   A per-user cooldown applies.
+- **Names:** the command follows the locale recorded by `/vacant setup`,
+  like every command (R-018 of `specs/004-publish-jobs/spec.md`): it is
+  `/jobs search` in `en`, and without a record, and `/vagas buscar` in
+  `pt-BR`. The names and the descriptions of its options come from the
+  bundles of the same locale. The rest of this spec names it by its `en`
+  name.
 - **Acceptance:**
   - Given stored jobs, when a member searches with two filters, then only
     matching jobs return, in the documented order.
@@ -33,6 +39,14 @@ Milestone: M4.
     range newer, then the fixed one comes first.
   - Given a gone job that matches every filter of a search, and an open job
     that matches too, then only the open job is returned.
+  - Given a record in `pt-BR`, then the command is registered as `vagas`
+    with the subcommand `buscar`. Given a record in `en`, or no record,
+    then it is `jobs` with the subcommand `search`. In both, the names and
+    the descriptions of the options are the texts of their keys in the
+    bundle of that locale.
+  - Given a record in `pt-BR` and a member whose client is in English, then
+    the command is `/vagas buscar` and the results come from the `pt-BR`
+    bundle.
 
 ## 3. Contracts
 
