@@ -78,6 +78,23 @@ same line as the label:
   binary. It is small, it moves with disgo, and it is covered by
   `govulncheck` and the SBOM.
 
+### modernc.org/sqlite
+
+- **What it solves:** the embedded SQL database of R-013 and R-014
+  (v1.64.0, BSD-3-Clause), chosen in ADR-006. `internal/adapters/storage`
+  opens it through `database/sql` with the driver name `sqlite` and keeps
+  jobs, fingerprints, thread ids, rejections, the setup record and the
+  role records in one file.
+- **Why not the standard library:** the standard library has
+  `database/sql` but no database engine. A hand-written file store would
+  need its own atomic writes, indexes, filters and three-key sort for
+  R-014, and it guards against double posts (ADR-006, option D).
+- **Maintenance cost:** a CGo-free port of SQLite that compiles eleven
+  more modules, among them `modernc.org/libc`, which must stay at the
+  exact version the driver's `go.mod` names. Each bump changes the bundled
+  SQLite version; read its release notes and run the adapter tests. Watch
+  advisories with `govulncheck` and the SBOM.
+
 ## Tools
 
 Each entry is named as in `.devsecops/tools.lock`, which holds the pinned
