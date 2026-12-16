@@ -1,0 +1,394 @@
+package etiquette_test
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"vacant/internal/adapters/sources/etiquette"
+	"vacant/internal/testkit"
+)
+
+type recordedRequest struct {
+	agent           string
+	acceptEncoding  string
+	ifNoneMatch     string
+	ifModifiedSince string
+}
+
+type respondFunc func(w http.ResponseWriter, r *http.Request, call int)
+
+type pageHost struct {
+	jobsURL  string
+	mu       sync.Mutex
+	requests []recordedRequest
+	respond  respondFunc
+}
+
+func (h *pageHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	h.requests = append(h.requests, recordedRequest{
+		agent:           r.Header.Get("User-Agent"),
+		acceptEncoding:  r.Header.Get("Accept-Encoding"),
+		ifNoneMatch:     r.Header.Get("If-None-Match"),
+		ifModifiedSince: r.Header.Get("If-Modified-Since"),
+	})
+	call := len(h.requests)
+	respond := h.respond
+	h.mu.Unlock()
+	respond(w, r, call)
+}
+
+func (h *pageHost) recorded() []recordedRequest {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]recordedRequest(nil), h.requests...)
+}
+
+func startPageHost(t *testing.T, respond respondFunc) *pageHost {
+	t.Helper()
+	host := &pageHost{respond: respond}
+	host.jobsURL = testkit.NewServer(t, host).URL + "/jobs"
+	return host
+}
+
+func writeBody(t *testing.T, w io.Writer, body []byte) {
+	t.Helper()
+	if written, err := w.Write(body); err != nil || written != len(body) {
+		t.Errorf("write body: %d of %d bytes: %v", written, len(body), err)
+	}
+}
+
+func answerOK(t *testing.T, body string) respondFunc {
+	return func(w http.ResponseWriter, _ *http.Request, _ int) {
+		w.WriteHeader(http.StatusOK)
+		writeBody(t, w, []byte(body))
+	}
+}
+
+func newTestClient() *etiquette.Client {
+	return etiquette.NewClient(etiquette.DefaultClientConfig("1.2.3"))
+}
+
+func clientWith(change func(cfg *etiquette.ClientConfig)) *etiquette.Client {
+	cfg := etiquette.DefaultClientConfig("1.2.3")
+	change(&cfg)
+	return etiquette.NewClient(cfg)
+}
+
+func mustGet(t *testing.T, client *etiquette.Client, target string) etiquette.Response {
+	t.Helper()
+	resp, err := client.Get(context.Background(), target)
+	if err != nil {
+		t.Fatalf("Get %s: %v", target, err)
+	}
+	return resp
+}
+
+func assertNoResponse(t *testing.T, resp etiquette.Response) {
+	t.Helper()
+	if resp.StatusCode != 0 || resp.Body != nil || resp.Header != nil {
+		t.Errorf("response = %+v, want none with the error", resp)
+	}
+}
+
+func TestClientSendsTheUserAgentOfADR007(t *testing.T) {
+	host := startPageHost(t, answerOK(t, ""))
+
+	mustGet(t, newTestClient(), host.jobsURL)
+
+	got := host.recorded()
+	if len(got) != 1 {
+		t.Fatalf("requests = %d, want 1", len(got))
+	}
+	want := "Vacant/1.2.3 (+" + etiquette.ProjectURL + ")"
+	if got[0].agent != want {
+		t.Errorf("User-Agent = %q, want %q", got[0].agent, want)
+	}
+}
+
+func TestClientSendsDevUserAgentWithoutVersion(t *testing.T) {
+	host := startPageHost(t, answerOK(t, ""))
+
+	mustGet(t, etiquette.NewClient(etiquette.DefaultClientConfig("")), host.jobsURL)
+
+	want := "Vacant/dev (+" + etiquette.ProjectURL + ")"
+	if got := host.recorded()[0].agent; got != want {
+		t.Errorf("User-Agent = %q, want %q", got, want)
+	}
+}
+
+func TestDefaultClientConfigFollowsADR007(t *testing.T) {
+	cfg := etiquette.DefaultClientConfig("1.2.3")
+
+	if cfg.Timeout != 15*time.Second {
+		t.Errorf("Timeout = %v, want 15s", cfg.Timeout)
+	}
+	if cfg.MaxBodyBytes != 2<<20 {
+		t.Errorf("MaxBodyBytes = %d, want %d", cfg.MaxBodyBytes, 2<<20)
+	}
+	if cfg.MaxRedirects != 5 {
+		t.Errorf("MaxRedirects = %d, want 5", cfg.MaxRedirects)
+	}
+	if cfg.Version != "1.2.3" {
+		t.Errorf("Version = %q, want 1.2.3", cfg.Version)
+	}
+}
+
+func TestClientGivesEveryRequestADeadline(t *testing.T) {
+	host := startPageHost(t, answerOK(t, ""))
+	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.Timeout = time.Nanosecond })
+
+	resp, err := client.Get(context.Background(), host.jobsURL)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Get error = %v, want context.DeadlineExceeded", err)
+	}
+	assertNoResponse(t, resp)
+	if got := len(host.recorded()); got != 0 {
+		t.Errorf("requests = %d, want 0 after the deadline passed", got)
+	}
+}
+
+func TestClientHonorsTheCallerContext(t *testing.T) {
+	host := startPageHost(t, answerOK(t, ""))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	resp, err := newTestClient().Get(ctx, host.jobsURL)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v, want context.Canceled", err)
+	}
+	assertNoResponse(t, resp)
+	if got := len(host.recorded()); got != 0 {
+		t.Errorf("requests = %d, want 0", got)
+	}
+}
+
+func TestClientReturnsTheBodyAndStatus(t *testing.T) {
+	host := startPageHost(t, answerOK(t, `{"jobs":[]}`))
+
+	resp := mustGet(t, newTestClient(), host.jobsURL)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("StatusCode = %d, want 200", resp.StatusCode)
+	}
+	if string(resp.Body) != `{"jobs":[]}` {
+		t.Errorf("Body = %q, want the page", resp.Body)
+	}
+	if resp.NotModified {
+		t.Error("NotModified = true on a first 200")
+	}
+}
+
+func TestClientStopsReadingAtTheBodyLimit(t *testing.T) {
+	const limit = 64
+	host := startPageHost(t, answerOK(t, strings.Repeat("x", 4*limit)))
+	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.MaxBodyBytes = limit })
+
+	resp, err := client.Get(context.Background(), host.jobsURL)
+
+	if !errors.Is(err, etiquette.ErrBodyTooLarge) {
+		t.Fatalf("Get error = %v, want ErrBodyTooLarge", err)
+	}
+	assertNoResponse(t, resp)
+}
+
+func TestClientAcceptsABodyAtTheLimit(t *testing.T) {
+	const limit = 64
+	host := startPageHost(t, answerOK(t, strings.Repeat("x", limit)))
+	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.MaxBodyBytes = limit })
+
+	resp := mustGet(t, client, host.jobsURL)
+
+	if len(resp.Body) != limit {
+		t.Errorf("Body = %d bytes, want %d", len(resp.Body), limit)
+	}
+}
+
+func TestClientAppliesTheBodyLimitToTheDecodedBody(t *testing.T) {
+	const limit = 64
+	compressed := gzipped(t, strings.Repeat("x", 4*limit))
+	if len(compressed) > limit {
+		t.Fatalf("compressed body = %d bytes, want at most %d", len(compressed), limit)
+	}
+	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		writeBody(t, w, compressed)
+	})
+	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.MaxBodyBytes = limit })
+
+	resp, err := client.Get(context.Background(), host.jobsURL)
+
+	if !errors.Is(err, etiquette.ErrBodyTooLarge) {
+		t.Fatalf("Get error = %v, want ErrBodyTooLarge", err)
+	}
+	assertNoResponse(t, resp)
+	if got := host.recorded()[0].acceptEncoding; got != "gzip" {
+		t.Errorf("Accept-Encoding = %q, want gzip", got)
+	}
+}
+
+func gzipped(t *testing.T, text string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := gzip.NewWriter(&buf)
+	writeBody(t, writer, []byte(text))
+	if err := writer.Close(); err != nil {
+		t.Fatalf("gzip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestClientReusesTheCachedBodyOn304(t *testing.T) {
+	const lastModified = "Tue, 15 Dec 2026 10:00:00 GMT"
+	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, call int) {
+		if call == 1 {
+			w.Header().Set("ETag", `"v1"`)
+			w.Header().Set("Last-Modified", lastModified)
+			w.WriteHeader(http.StatusOK)
+			writeBody(t, w, []byte("first page"))
+			return
+		}
+		w.WriteHeader(http.StatusNotModified)
+	})
+	client := newTestClient()
+
+	first := mustGet(t, client, host.jobsURL)
+	second := mustGet(t, client, host.jobsURL)
+
+	if first.NotModified {
+		t.Error("first NotModified = true, want false")
+	}
+	if !second.NotModified {
+		t.Error("NotModified = false after a 304")
+	}
+	if second.StatusCode != http.StatusNotModified {
+		t.Errorf("StatusCode = %d, want 304", second.StatusCode)
+	}
+	if string(second.Body) != "first page" {
+		t.Errorf("Body = %q, want the cached first page", second.Body)
+	}
+	requests := host.recorded()
+	if requests[0].ifNoneMatch != "" || requests[0].ifModifiedSince != "" {
+		t.Errorf("first request sent validators: %+v", requests[0])
+	}
+	if requests[1].ifNoneMatch != `"v1"` {
+		t.Errorf("If-None-Match = %q, want %q", requests[1].ifNoneMatch, `"v1"`)
+	}
+	if requests[1].ifModifiedSince != lastModified {
+		t.Errorf("If-Modified-Since = %q, want %q", requests[1].ifModifiedSince, lastModified)
+	}
+}
+
+func TestClientReplacesTheCacheOnANewPage(t *testing.T) {
+	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, call int) {
+		if call > 2 {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		pages := []string{"first page", "second page"}
+		etags := []string{`"v1"`, `"v2"`}
+		w.Header().Set("ETag", etags[call-1])
+		w.WriteHeader(http.StatusOK)
+		writeBody(t, w, []byte(pages[call-1]))
+	})
+	client := newTestClient()
+
+	first := mustGet(t, client, host.jobsURL)
+	second := mustGet(t, client, host.jobsURL)
+	third := mustGet(t, client, host.jobsURL)
+
+	if string(first.Body) != "first page" || string(second.Body) != "second page" {
+		t.Errorf("bodies = %q, %q, want the first then the second page", first.Body, second.Body)
+	}
+	if string(third.Body) != "second page" {
+		t.Errorf("Body = %q, want the second page", third.Body)
+	}
+	if got := host.recorded()[2].ifNoneMatch; got != `"v2"` {
+		t.Errorf("If-None-Match = %q, want %q", got, `"v2"`)
+	}
+}
+
+func TestClientSendsNoValidatorsWithoutThem(t *testing.T) {
+	host := startPageHost(t, answerOK(t, "page"))
+	client := newTestClient()
+
+	first := mustGet(t, client, host.jobsURL)
+	second := mustGet(t, client, host.jobsURL)
+
+	if string(first.Body) != "page" || string(second.Body) != "page" {
+		t.Errorf("bodies = %q, %q, want the page twice", first.Body, second.Body)
+	}
+	if got := host.recorded()[1]; got.ifNoneMatch != "" || got.ifModifiedSince != "" {
+		t.Errorf("second request sent validators: %+v", got)
+	}
+}
+
+func TestClientDoesNotCacheAnErrorAnswer(t *testing.T) {
+	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
+		w.Header().Set("ETag", `"error"`)
+		w.WriteHeader(http.StatusInternalServerError)
+		writeBody(t, w, []byte("failure"))
+	})
+	client := newTestClient()
+
+	first := mustGet(t, client, host.jobsURL)
+	second := mustGet(t, client, host.jobsURL)
+
+	if first.StatusCode != http.StatusInternalServerError || second.StatusCode != http.StatusInternalServerError {
+		t.Errorf("StatusCode = %d, %d, want 500 twice", first.StatusCode, second.StatusCode)
+	}
+	if got := host.recorded()[1].ifNoneMatch; got != "" {
+		t.Errorf("If-None-Match = %q after an error answer, want none", got)
+	}
+}
+
+func TestClientReturnsAnEmpty304WithoutACachedPage(t *testing.T) {
+	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
+		w.WriteHeader(http.StatusNotModified)
+	})
+
+	resp := mustGet(t, newTestClient(), host.jobsURL)
+
+	if !resp.NotModified || resp.Body != nil {
+		t.Errorf("response = %+v, want NotModified with no body", resp)
+	}
+	if got := len(host.recorded()); got != 1 {
+		t.Errorf("requests = %d, want 1", got)
+	}
+}
+
+func TestClientStopsAfterTheRedirectCap(t *testing.T) {
+	host := startPageHost(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		http.Redirect(w, r, "/next", http.StatusFound)
+	})
+
+	resp, err := newTestClient().Get(context.Background(), host.jobsURL)
+
+	if !errors.Is(err, etiquette.ErrTooManyRedirects) {
+		t.Fatalf("Get error = %v, want ErrTooManyRedirects", err)
+	}
+	assertNoResponse(t, resp)
+	if got := len(host.recorded()); got != 6 {
+		t.Errorf("requests = %d, want the first plus 5 redirects", got)
+	}
+}
+
+func TestClientRejectsAnInvalidURL(t *testing.T) {
+	resp, err := newTestClient().Get(context.Background(), "://no-scheme")
+
+	if err == nil {
+		t.Fatal("Get error = nil, want an error for an invalid URL")
+	}
+	assertNoResponse(t, resp)
+}
