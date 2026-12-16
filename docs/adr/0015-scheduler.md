@@ -180,6 +180,11 @@ neither library takes.
 - **Randomness:** production passes a function over `math/rand/v2`;
   tests pass a fixed one.
 
+Note, 2026-12-16: R-035 of specs/005-collect-jobs/spec.md draws the jitter
+in [0, +J] after a success or a start, so that a source is never called
+faster than its interval, and in [-J, +J] after a failure. The ADR gives
+one range for every delay.
+
 ### How tests control time
 
 - **The loop:** tests pass `testkit.FakeClock` and a fake `Sleep` that
