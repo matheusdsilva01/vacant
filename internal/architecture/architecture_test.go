@@ -47,13 +47,22 @@ var deniedStdlib = map[string]string{
 	"crypto/rand":  "randomness enters through a port (R-019)",
 }
 
-const (
-	discordLibrary = "github.com/disgoorg/"
-	discordAdapter = "internal/adapters/discord"
-)
+var libraryAdapters = map[string]string{
+	"github.com/disgoorg/": "internal/adapters/discord",
+	"modernc.org/":         "internal/adapters/storage",
+}
 
-func inDiscordAdapter(pkg string) bool {
-	return pkg == discordAdapter || strings.HasPrefix(pkg, discordAdapter+"/")
+func restrictedTo(importPath string) (string, bool) {
+	for prefix, adapter := range libraryAdapters {
+		if strings.HasPrefix(importPath, prefix) {
+			return adapter, true
+		}
+	}
+	return "", false
+}
+
+func inAdapter(pkg, adapter string) bool {
+	return pkg == adapter || strings.HasPrefix(pkg, adapter+"/")
 }
 
 func isPureLayer(layer string) bool {
@@ -206,12 +215,13 @@ func violations(t *testing.T, root string, table map[string][]string) []string {
 				out = append(out, fmt.Sprintf("%s (%s) imports %q: %s", relFile, from, p, why))
 				continue
 			} else if strings.Contains(strings.SplitN(p, "/", 2)[0], ".") {
+				adapter, restricted := restrictedTo(p)
 				switch {
 				case from == "domain":
 					out = append(out, fmt.Sprintf("%s imports third-party %s", relFile, p))
-				case strings.HasPrefix(p, discordLibrary) && !inDiscordAdapter(pkg):
+				case restricted && !inAdapter(pkg, adapter):
 					out = append(out, fmt.Sprintf(
-						"%s imports %s: the Discord library stays inside %s", relFile, p, discordAdapter))
+						"%s imports %s: the library stays inside %s", relFile, p, adapter))
 				}
 				continue
 			} else {
@@ -409,6 +419,56 @@ func TestDiscordLibraryInsideItsAdapterPasses(t *testing.T) {
 	})
 	if len(v) != 0 {
 		t.Fatalf("got %v, want none", v)
+	}
+}
+
+func TestSQLiteDriverOutsideItsAdapterFails(t *testing.T) {
+	const imp = "modernc.org/sqlite"
+	cases := []struct {
+		name, file, pkg string
+	}{
+		{"app", "internal/app/x.go", "app"},
+		{"app test", "internal/app/x_test.go", "app_test"},
+		{"testkit", "internal/testkit/x.go", "testkit"},
+		{"cmd", "cmd/vacant/x.go", "main"},
+		{"other adapter", "internal/adapters/discord/x.go", "discord"},
+		{"other adapter test", "internal/adapters/config/x_test.go", "config_test"},
+		{"folder named like the adapter", "internal/adapters/storageish/x.go", "storageish"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := runCase(t, map[string]string{
+				c.file: "package " + c.pkg + "\n\nimport _ \"" + imp + "\"\n",
+			})
+			if len(v) != 1 || !strings.Contains(v[0], c.file) || !strings.Contains(v[0], imp) {
+				t.Fatalf("got %v, want one violation naming %s and %s", v, c.file, imp)
+			}
+			if !strings.Contains(v[0], "internal/adapters/storage") {
+				t.Errorf("message %q does not name the allowed adapter", v[0])
+			}
+		})
+	}
+}
+
+func TestSQLiteDriverInsideItsAdapterPasses(t *testing.T) {
+	v := runCase(t, map[string]string{
+		"internal/adapters/storage/x.go":      "package storage\n\nimport _ \"modernc.org/sqlite\"\n",
+		"internal/adapters/storage/x_test.go": "package storage\n\nimport _ \"modernc.org/sqlite\"\n",
+		"internal/adapters/storage/y_test.go": "package storage_test\n\nimport _ \"modernc.org/sqlite\"\n",
+		"internal/adapters/storage/sub/x.go":  "package sub\n\nimport _ \"modernc.org/sqlite\"\n",
+	})
+	if len(v) != 0 {
+		t.Fatalf("got %v, want none", v)
+	}
+}
+
+func TestEachRestrictedLibraryHasItsOwnAdapter(t *testing.T) {
+	v := runCase(t, map[string]string{
+		"internal/adapters/storage/x.go": "package storage\n\nimport _ \"github.com/disgoorg/disgo\"\n",
+		"internal/adapters/discord/x.go": "package discord\n\nimport _ \"modernc.org/sqlite\"\n",
+	})
+	if len(v) != 2 {
+		t.Fatalf("got %v, want two violations", v)
 	}
 }
 
