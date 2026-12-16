@@ -183,15 +183,15 @@ place for a beginner to get it wrong.
 
 ### Comparison
 
-| Criterion          | A1 SQLite      | B PostgreSQL    | C bbolt      | D JSON     |
-| ------------------ | -------------- | --------------- | ------------ | ---------- |
-| Setup cost         | none           | server, BRL 24+ | none         | none       |
-| cgo needed         | no (probe)     | no (probe)      | no (probe)   | no         |
-| Filter and sort    | SQL            | SQL             | hand-written | hand-made  |
-| Migrations         | `user_version` | version table   | hand-written | none       |
-| Backups            | `VACUUM INTO`  | `pg_dump`       | `WriteTo`    | file copy  |
-| Tests, no server   | `:memory:`     | not possible    | temp file    | temp file  |
-| Beginner fit       | high           | medium          | low          | low        |
+| Criterion        | A1 SQLite      | B PostgreSQL    | C bbolt    | D JSON    |
+| ---------------- | -------------- | --------------- | ---------- | --------- |
+| Setup cost       | none           | server, BRL 24+ | none       | none      |
+| cgo needed       | no (probe)     | no (probe)      | no (probe) | no        |
+| Filter and sort  | SQL            | SQL             | by hand    | by hand   |
+| Migrations       | `user_version` | version table   | by hand    | none      |
+| Backups          | `VACUUM INTO`  | `pg_dump`       | `WriteTo`  | file copy |
+| Tests, no server | `:memory:`     | not possible    | temp file  | temp file |
+| Beginner fit     | high           | medium          | low        | low       |
 
 ## Decision
 
