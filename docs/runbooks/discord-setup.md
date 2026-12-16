@@ -175,28 +175,30 @@ On a clean machine:
 
 1. Install Go. The version is the `go` line of `go.mod`.
 
-2. Clone the repository and enter it:
+2. Install `make`.
+
+3. Clone the repository and enter it:
 
    ```bash
    git clone https://github.com/voidxpurple/vacant.git
    cd vacant
    ```
 
-3. Set the variables in a bash or zsh shell. `read -rs` keeps the token out
-   of the screen and of the shell history:
+4. Set the forum channel, maintainer role and application IDs in your shell.
+   `make run` prompts for the token without echo when it is not set, and
+   keeps it out of the shell history:
 
    ```bash
-   read -rs DISCORD_TOKEN && export DISCORD_TOKEN
    export DISCORD_FORUM_CHANNEL_ID=<forum-channel-id>
    export DISCORD_MAINTAINER_ROLE_ID=<maintainer-role-id>
    export DISCORD_APPLICATION_ID=<application-id>
    export MESSAGE_LOCALE=en
    ```
 
-4. Start the bot:
+5. Start the bot:
 
    ```bash
-   go run ./cmd/vacant
+   make run
    ```
 
 The first log line is `"msg":"bot starting"`. `Ctrl+C` (or SIGTERM) stops it
