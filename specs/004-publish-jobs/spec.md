@@ -121,6 +121,70 @@ template and a small, stable set of tags. Milestone: M2.
   custom, because a maintainer chose it: such a tag is kept as it is. Setup
   never sets or changes the emoji of an extra tag. When setup fails before
   changing anything, it sets no emoji either.
+- **Setup command:** `/vacant setup` takes two options, both optional:
+  - `forum`: a channel option whose `channel_types` holds only
+    `GUILD_FORUM` (15), so Discord shows only forums
+    ([Discord, Application Command Option Structure](https://docs.discord.com/developers/interactions/application-commands#application-command-object-application-command-option-structure);
+    [Discord, Channel Types](https://docs.discord.com/developers/resources/channel#channel-object-channel-types)).
+    With it, setup uses that existing forum. Without it, setup uses the
+    recorded forum; with no recorded forum, the bot creates a forum in the
+    guild named by the bundle key `forum.name` of the chosen locale, which
+    needs the Manage Channels permission in the guild
+    ([Discord, Create Guild Channel](https://docs.discord.com/developers/resources/guild#create-guild-channel)).
+  - **The forum the bot creates:** only the bot publishes in it. The bot
+    creates it with two permission overwrites
+    ([Discord, Overwrite Object](https://docs.discord.com/developers/resources/channel#overwrite-object)):
+    - the everyone role, whose id is the guild id
+      ([Discord, Role Object](https://docs.discord.com/developers/topics/permissions#role-object)):
+      View Channel allowed; Send Messages, which creates a post in a forum,
+      and Send Messages in Threads denied
+      ([Discord, Bitwise Permission Flags](https://docs.discord.com/developers/topics/permissions#permissions-bitwise-permission-flags));
+    - the role of the bot, the role whose `tags.bot_id` is the id of the
+      bot: View Channel, Send Messages, Send Messages in Threads and Embed
+      Links to publish, Manage Channels for the tags (R-008), Manage
+      Threads for the posts of gone jobs (R-040) and Mention Everyone for
+      the role mentions (R-037) allowed.
+    An overwrite can allow or deny only the permissions the bot has in the
+    guild (Create Guild Channel), so setup checks that the bot has all of
+    them in the guild before it creates the forum, and reports any missing
+    one with `command.setup.missing`.
+  - **When Discord refuses the forum:** when Discord refuses to create the
+    forum, setup answers with the text of `command.setup.forum_refused`,
+    which names the reason, and creates and records nothing. When the
+    guild does not have the `COMMUNITY` feature
+    ([Discord, Guild Features](https://docs.discord.com/developers/resources/guild#guild-object-guild-features)),
+    the reason named is that the guild is not a Community guild; otherwise
+    it is the Discord error code and message.
+  - `locale`: a string option with exactly the choices `pt-BR` and `en`
+    (R-018). Without it, setup keeps the recorded locale; with no recorded
+    locale, it uses `pt-BR`.
+  Setup checks the permissions first, then the tags (the rules above), and
+  only then creates the forum, writes the tags and records the choice. A
+  check that fails changes nothing and records nothing. When setup ends
+  well, the bot records the guild id, the forum id and the locale.
+- **Where the choice is kept:** the record of setup is kept in the storage
+  of R-013 of `specs/005-collect-jobs/spec.md`, next to the jobs, so it
+  survives a restart, like the published jobs. The engine of that storage
+  is not decided: ADR-006 decides it, and ADR-006 must cover this record
+  and the role records of R-037. Until ADR-006 is accepted, this rule is
+  not built.
+- **One guild:** the bot keeps one record of setup. Setup in another guild
+  than the recorded one answers with the text of `command.setup.other_guild`
+  and changes nothing.
+- **Before the first setup:** there is no record. The bot collects and
+  publishes nothing. Every command other than `/vacant setup` answers, only
+  to the member who ran it, with the text of `command.setup.needed` and
+  changes nothing.
+- **Change of locale:** setup with a `locale` other than the recorded one
+  renames, in the forum, each tag of the 20 that it finds by its name in
+  the recorded locale to its name in the new locale. A rename keeps the id,
+  the emoji and the tags already applied to posts, and deletes no tag. A
+  tag that already has its name in the new locale is kept as it is. A tag
+  of the 20 found under neither name is created. When the rename would
+  give two tags the same name, setup fails before changing anything and
+  names the tags. Posts already published keep their text; only new posts
+  and the edits of R-040 use the new locale. The names of the roles of
+  R-037 follow the locale in the same way.
 - **Acceptance:**
   - Given an empty forum, when `/vacant setup` runs twice, then the forum
     has exactly 20 tags. Given a job, then its post has at most 4 tags.
@@ -145,33 +209,158 @@ template and a small, stable set of tags. Milestone: M2.
     changes.
   - Given an extra tag, with or without an emoji, when setup runs, then its
     emoji is unchanged.
+  - Given the registration of `/vacant setup`, then its option `forum`
+    has `channel_types` `[15]` and its option `locale` has exactly the
+    choices `pt-BR` and `en`, and neither option is required.
+  - Given no record and the option `forum` set to an existing forum, when
+    setup ends well, then the storage holds the guild id, that forum id
+    and the locale `pt-BR`, and no channel is created.
+  - Given no record and no option `forum`, when setup runs with Manage
+    Channels, then the bot creates one forum named by `forum.name` of the
+    locale and records it. Given the same and no Manage Channels, then
+    setup names the permission as missing, creates nothing and records
+    nothing.
+  - Given no record and no option `forum`, when setup creates the forum,
+    then the request has an overwrite for the everyone role (id equal to
+    the guild id) that allows View Channel and denies Send Messages and
+    Send Messages in Threads, and an overwrite for the role of the bot that
+    allows View Channel, Send Messages, Send Messages in Threads, Embed
+    Links, Manage Channels, Manage Threads and Mention Everyone.
+  - Given no record, no option `forum` and a guild without the `COMMUNITY`
+    feature, when Discord refuses to create the forum, then setup answers
+    with the text of `command.setup.forum_refused` naming the Community
+    reason, and no channel, tag or record is created.
+  - Given a record, when setup runs with no option, then it uses the
+    recorded forum and locale and creates no forum.
+  - Given a record and a restart, then the bot publishes to the recorded
+    forum in the recorded locale with no new setup.
+  - Given a check of setup that fails, then the record is unchanged.
+  - Given a record for one guild, when setup runs in another guild, then
+    it answers with `command.setup.other_guild` and changes nothing.
+  - Given no record, when a member runs `/vacant preview`, `/vacant roles`
+    or `/notify`, then the answer is the text of `command.setup.needed`,
+    seen only by that member, and nothing changes. Given no record, when
+    a collection would run, then nothing is collected or published.
+  - Given a forum set up in `pt-BR`, when setup runs with `locale` `en`,
+    then each of the 20 tags keeps its id and emoji and has its `en` name,
+    the forum still has exactly 20 tags, the posts already published are
+    unchanged and the record holds `en`.
+  - Given a forum set up in `pt-BR` that holds one of the 20 tags under
+    both its `pt-BR` name and its `en` name, when setup runs with `en`,
+    then it changes nothing, records nothing and names both tags.
 
 ### R-037 — Notification roles
 
-- **Requirement:** The forum may have one notification role per area (14)
-  and one per level (6), 20 roles at most. A maintainer creates and edits
-  the roles; the bot never creates, edits or deletes a role and needs no
-  permission to manage roles. A role is optional: a role whose id is not
-  configured (R-016) does not exist for the bot. A post mentions the role of
-  its area and the role of its level when their ids are configured, in one
-  line at the start of the body, before the first field. The message sets
-  `allowed_mentions` to exactly the roles it mentions and sets the other
-  parse kinds (users, `@everyone`, `@here`) to none, and the bot never
-  parses a mention from the text of a source. A post with no configured role
-  has no mention line and an empty `allowed_mentions`.
+- **Requirement:** The guild may have one notification role per area (14)
+  and one per level (6), 20 roles at most. The bot creates, renames and
+  deletes these roles; no setting holds a role id (R-016 of
+  `specs/002-foundations/spec.md`). Each role the bot creates is recorded
+  in the storage of R-008 ("Where the choice is kept") with its kind
+  (`area` or `level`), its catalog value and its id. A value with no
+  recorded role has no role for the bot.
+- **Only its own roles:** the bot renames, deletes, gives or takes away
+  only a role that it created and recorded. It never changes another role
+  of the guild, even one with the same name as a notification role. A
+  recorded role that Discord no longer has is dropped from the record.
+- **Commands:**
+  - `/vacant roles setup` creates each missing role of the 20 and records
+    it, and sets the name of each recorded role to its bundle name in the
+    recorded locale (keys `role.area.<value>` and `role.level.<value>`).
+    It is idempotent: a second run changes nothing. It creates each role
+    with `permissions` `"0"`, `hoist` false and `mentionable` false, so
+    the role grants nothing and members cannot ping it.
+  - `/vacant roles delete` deletes every recorded role and drops it from
+    the record. Posts published later mention no role.
+  - Both are administrative commands (R-015). A change of locale by
+    `/vacant setup` renames the recorded roles in the same way (R-008).
+- **Mentions:** a post mentions the recorded role of its area and the
+  recorded role of its level, in one line at the start of the body, before
+  the first field. The message sets `allowed_mentions` to exactly the roles
+  it mentions and sets the other parse kinds (users, `@everyone`, `@here`)
+  to none, and the bot never parses a mention from the text of a source.
+  A post with no recorded role has no mention line and an empty
+  `allowed_mentions`. A role that is not mentionable notifies its members
+  only when the bot has the Mention Everyone permission
+  ([Discord, Allowed Mentions Object](https://docs.discord.com/developers/resources/message#allowed-mentions-object)),
+  so the bot needs Mention Everyone in the forum. It cannot ping
+  `@everyone` or `@here` with it, because `allowed_mentions` never allows
+  them.
+- **How a member gets a role:** both ways are allowed.
+  - The community features of Discord: an administrator sets them up in
+    the server settings, for example an onboarding question whose options
+    give roles to the member who picks them
+    ([Discord, Guild Onboarding, Prompt Option Structure](https://docs.discord.com/developers/resources/guild#guild-onboarding-object-prompt-option-structure)).
+    The bot takes no part; it only provides ordinary roles.
+  - The member command `/notify`, with the subcommands `add` and `remove`,
+    each with two optional string options: `area`, with the 14 areas as
+    choices, and `level`, with the 6 levels as choices. At least one is
+    given. `add` gives the member the recorded roles of the chosen values
+    and `remove` takes them away. Any member can run it: it is not under
+    `/vacant` and its registration sets no `default_member_permissions`.
+    The answer is seen only by that member, with the text of
+    `command.notify.done`, or of `command.notify.missing` when a chosen
+    value has no recorded role, in which case nothing changes.
+- **Permissions and position:** the bot needs the Manage Roles permission
+  in the guild, which creating, editing and deleting a role and giving or
+  taking a role from a member all require
+  ([Discord, Create Guild Role](https://docs.discord.com/developers/resources/guild#create-guild-role);
+  [Discord, Add Guild Member Role](https://docs.discord.com/developers/resources/guild#add-guild-member-role)).
+  A bot can only edit and give roles below its own highest role
+  ([Discord, Permission Hierarchy](https://docs.discord.com/developers/topics/permissions#permission-hierarchy)),
+  so the role of the bot sits above the 20 roles it manages and below the
+  roles of the administrators; an administrator places it, the bot never
+  moves a role. `/vacant setup` and `/vacant roles setup` report Manage
+  Roles and Mention Everyone as missing like every other permission
+  (`command.setup.missing`) and change nothing. `/vacant roles setup` also
+  names, with the text of `command.roles.too_high`, each recorded role that
+  is not below the highest role of the bot, and changes nothing. A guild
+  holds at most 250 roles
+  ([Discord, JSON Error Codes, 30005](https://docs.discord.com/developers/topics/opcodes-and-status-codes#json-json-error-codes)):
+  when Discord refuses a role for that limit, the command names the error,
+  keeps the roles already created and recorded, and a second run goes on.
 - **Acceptance:**
-  - Given the roles of `backend` and `senior`, when a backend senior job is
-    published, then the body starts with the mention of both roles and
-    `allowed_mentions` lists exactly those two role ids.
-  - Given only the role of `backend`, then the post mentions that role and
-    `allowed_mentions` lists exactly it.
-  - Given no configured role, then the post has no mention line and
+  - Given recorded roles of `backend` and `senior`, when a backend senior
+    job is published, then the body starts with the mention of both roles
+    and `allowed_mentions` lists exactly those two role ids.
+  - Given only the recorded role of `backend`, then the post mentions that
+    role and `allowed_mentions` lists exactly it.
+  - Given no recorded role, then the post has no mention line and
     `allowed_mentions` is empty.
   - Given a company name or a summary that holds `@everyone` or a role
     mention, then nobody is pinged, because `allowed_mentions` lists only
-    the configured roles of the job.
-  - Given any run, then the bot makes no request that creates, edits or
-    deletes a role.
+    the recorded roles of the job.
+  - Given a guild with no notification role, when `/vacant roles setup`
+    runs twice, then the guild has exactly 20 new roles, each recorded,
+    each with `permissions` `"0"`, `hoist` false and `mentionable` false,
+    and the second run makes no request that creates or edits a role.
+  - Given a guild with a role named `backend` that the bot did not create,
+    when `/vacant roles setup` runs, then that role is unchanged and the
+    bot creates and records its own role for `backend`.
+  - Given recorded roles, when `/vacant roles delete` runs, then every
+    recorded role is deleted, the record holds no role and no other role
+    of the guild is touched.
+  - Given a recorded role deleted by hand, when `/vacant roles setup` runs,
+    then the bot drops it from the record, creates a new one and records
+    it.
+  - Given recorded roles in `pt-BR`, when `/vacant setup` runs with `en`,
+    then each recorded role keeps its id and has its `en` name.
+  - Given a bot without Manage Roles or without Mention Everyone, then
+    `/vacant setup` and `/vacant roles setup` name the permission as
+    missing and change nothing.
+  - Given a recorded role at or above the highest role of the bot, then
+    `/vacant roles setup` names it with `command.roles.too_high` and changes
+    nothing.
+  - Given a member who runs `/notify add` with `area` `backend` and
+    `level` `senior`, then the member has both recorded roles and the
+    answer is seen only by that member. Given `/notify remove` with the
+    same options, then the member has neither.
+  - Given `/notify add` with a value that has no recorded role, then the
+    answer is the text of `command.notify.missing` and the member's roles
+    are unchanged.
+  - Given the registration of `/notify`, then it has no
+    `default_member_permissions`, its options `area` and `level` are string
+    options whose choices are the 14 areas and the 6 levels, it has no
+    role option, and a member without Administrator can run it.
 
 ### R-038 — Publication order of a run
 
@@ -190,7 +379,7 @@ template and a small, stable set of tags. Milestone: M2.
   `specs/005-collect-jobs/spec.md`) and has a post, the bot does the one
   action its source declared. A post of a job that is not gone is never
   touched, and an action never pings: every edit sets `allowed_mentions` to
-  none, whatever roles are configured (R-037).
+  none, whatever roles are recorded (R-037).
 - **Action close:** in this order, (1) edit the title, (2) edit the body,
   (3) close and lock the post.
   - The title is the title of R-007 with the bundle marker and a space in
@@ -254,7 +443,7 @@ template and a small, stable set of tags. Milestone: M2.
     line, then the body starts with the notice line, the mention line comes
     second and the first field comes third, and nobody is pinged.
   - Given any edit of a post, then the request sets `allowed_mentions` to
-    none, with or without configured roles.
+    none, with or without recorded roles.
   - Given a gone job with the action delete, then the post is deleted, and
     the job is stored as gone and is not published again.
   - Given a job that is not gone, then no request edits, closes, locks or
@@ -275,7 +464,12 @@ template and a small, stable set of tags. Milestone: M2.
   members who have the Administrator permission in the guild. The owner of
   the guild counts as an administrator. Any administrator can run
   `/vacant setup`. The limit needs no configured role id and no gateway
-  intent.
+  intent. The administrative commands are `/vacant setup`,
+  `/vacant preview`, `/vacant roles setup` and `/vacant roles delete`.
+- **Member command:** `/notify` (R-037) is not administrative: any member
+  of the guild can run it, and the bot does not check the Administrator
+  bit for it. It changes only the notification roles of the member who
+  runs it.
 - **Registration:** The bot registers `/vacant` with
   `default_member_permissions` set to the Administrator bit (`"8"`), so by
   default Discord offers the command only to administrators. The
@@ -304,6 +498,10 @@ template and a small, stable set of tags. Milestone: M2.
   - Given a bot that identifies with no gateway intent and a configuration
     with no role id, when an administrator runs `/vacant setup`, then the
     command runs, and when another member runs it, then it is refused.
+  - Given a member without the Administrator permission, when the member
+    runs `/vacant roles setup` or `/vacant roles delete`, then the answer
+    is the text of `command.refused` and no role changes. When the same
+    member runs `/notify add`, then the command runs for that member only.
 
 ### R-018 — Messages and locales
 
@@ -323,16 +521,36 @@ template and a small, stable set of tags. Milestone: M2.
 - Pending maintainer approval: the emoji table of R-008, and the rule that
   setup sets an emoji only on a tag it creates or finds without one and
   never replaces an emoji already set.
+- Decided by the maintainer: the forum and the locale are chosen by
+  `/vacant setup` and kept in storage, and the environment holds only the
+  token (R-008, R-016 of `specs/002-foundations/spec.md`); the bot
+  creates, renames and deletes the notification roles; a member gets a
+  role by the community features of Discord or by a command of the bot
+  (R-037).
+- Pending maintainer approval: the names `/vacant roles setup`,
+  `/vacant roles delete` and `/notify`; the rule that the bot changes only
+  a role it created and recorded; roles created not mentionable, with
+  Mention Everyone for the bot; one guild per bot; no collection before
+  the first setup; the rename of tags and roles on a change of locale; the
+  forum the bot creates is closed to posts by everyone but the bot.
 
 ## 4. Decisions as ADRs
 
 - ADR-004: Discord library or none.
+- ADR-006: storage. It must hold the record of setup and the role records
+  (R-008, R-037).
 - ADR-005: forum tags and post limits (verified against Discord's
   documentation).
 
 ## 5. Contracts
 
 - `contracts/messages/`: the locale bundles (`pt-BR` default, `en`; room
-  for `es`). Accented text lives only here.
+  for `es`). Accented text lives only here. R-008 and R-037 add the keys
+  `forum.name`, `command.setup.needed`, `command.setup.other_guild`,
+  `command.setup.forum_refused`, `command.roles.too_high`,
+  `command.notify.done`, `command.notify.missing`, `role.area.<value>` and
+  `role.level.<value>`,
+  with the descriptions of the new commands and options; they enter the
+  bundles with the code that uses them.
 - `contracts/tag-emoji.yaml`: the emoji of each forum tag, by bundle key, as
   an ASCII code point (R-008). It does not depend on the locale.

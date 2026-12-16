@@ -55,23 +55,26 @@ release. Milestones: M1 and M5.
 - **Requirement:** Configuration comes from environment variables, validated
   at start. Secrets use a type that prints as redacted. The bot fails fast on
   missing required settings.
-- **Variables:** `DISCORD_TOKEN` is required and is a secret.
-  `DISCORD_FORUM_CHANNEL_ID` and `DISCORD_APPLICATION_ID` are required, are
-  not secrets and each holds a positive Discord id. No variable holds a role
-  for the administrative commands: R-015 of
-  `specs/004-publish-jobs/spec.md` limits them by the Administrator
-  permission. `MESSAGE_LOCALE` is optional, defaults to `pt-BR` and
-  accepts `pt-BR` or `en` (R-018); changing it after the forum setup makes
-  the tag display names new tags (ADR-005), and the old tags stay as
-  extras because the sync never deletes a tag (R-008).
-  `DISCORD_NOTIFY_ROLES` is optional and holds the ids of the notification
-  roles (R-037 of `specs/004-publish-jobs/spec.md`) in one value: pairs
-  `<kind>:<value>=<id>` separated by commas, where `<kind>` is `area` or
-  `level`, `<value>` is a catalog value and `<id>` is a positive Discord id,
-  for example `area:backend=111,level:senior=222`. It is not a secret. A
-  value with no pair, an empty variable and an absent variable all mean no
-  mention for that value. A pair with an unknown kind or value, a bad id or
-  a repeated key stops the start with an error that names the variable.
+- **Variables:** `DISCORD_TOKEN` is required and is a secret. It is the
+  only Discord setting in the environment. No variable holds a channel, a
+  locale or a role:
+  - the forum channel and the message locale are chosen by `/vacant setup`
+    and kept in storage (R-008 of `specs/004-publish-jobs/spec.md`);
+  - the notification roles are created and recorded by the bot (R-037 of
+    `specs/004-publish-jobs/spec.md`);
+  - the administrative commands are limited by the Administrator
+    permission (R-015 of `specs/004-publish-jobs/spec.md`).
+- **Application id:** no variable holds it. At start, before it registers
+  the commands, the bot reads its id from `GET /applications/@me`, which
+  returns the application of the requesting bot user
+  ([Discord, Get Current Application](https://docs.discord.com/developers/resources/application#get-current-application)).
+  A failure of that request stops the start with an error that names the
+  request and never prints the token.
+- **Removed variables:** `DISCORD_FORUM_CHANNEL_ID`,
+  `DISCORD_APPLICATION_ID`, `MESSAGE_LOCALE` and `DISCORD_NOTIFY_ROLES`
+  are not read. When one of them is set, the bot starts and logs one
+  warning at level warn that names the variable and not its value.
+- **Other settings:**
   `GONE_AFTER_MISSED_RUNS` is optional, defaults to 3 and holds an integer
   of at least 1: the number of consecutive successful collections of a
   source that must miss a job before it is gone (R-039 of
@@ -82,17 +85,16 @@ release. Milestones: M1 and M5.
 - **Acceptance:**
   - Given a missing token, then the process exits non-zero with a message
     naming the variable and never printing a secret.
-  - Given `DISCORD_TOKEN`, `DISCORD_FORUM_CHANNEL_ID` and
-    `DISCORD_APPLICATION_ID` and no other variable, then the configuration
+  - Given `DISCORD_TOKEN` and no other variable, then the configuration
     loads.
-  - Given `DISCORD_NOTIFY_ROLES` with `area:backend=111,level:senior=222`,
-    then the configuration holds the role 111 for the area `backend` and the
-    role 222 for the level `senior` and none for any other value.
-  - Given no `DISCORD_NOTIFY_ROLES`, then the process starts and no post
-    mentions a role.
-  - Given `DISCORD_NOTIFY_ROLES` with `area:cooking=1`, `level:senior=0` or
-    the same pair twice, then the process exits non-zero naming the
-    variable.
+  - Given `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_APPLICATION_ID`,
+    `MESSAGE_LOCALE` or `DISCORD_NOTIFY_ROLES` next to the token, then the
+    configuration loads, the value is not used and the log has one warning
+    that names the variable and not its value.
+  - Given a start, then the bot reads its application id from
+    `GET /applications/@me` before it registers the commands. Given that
+    request fails, then the process exits non-zero with a message that
+    names the request and never prints the token.
   - Given no `GONE_AFTER_MISSED_RUNS`, then the setting is 3. Given
     `GONE_AFTER_MISSED_RUNS` of 5, then it is 5. Given `0`, `-1` or `three`,
     then the process exits non-zero naming the variable.
