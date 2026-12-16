@@ -157,11 +157,16 @@ template and a small, stable set of tags. Milestone: M2.
     it is the Discord error code and message.
   - `locale`: a string option with exactly the choices `pt-BR` and `en`
     (R-018). Without it, setup keeps the recorded locale; with no recorded
-    locale, it uses `pt-BR`.
+    locale, it uses `en`.
   Setup checks the permissions first, then the tags (the rules above), and
   only then creates the forum, writes the tags and records the choice. A
   check that fails changes nothing and records nothing. When setup ends
-  well, the bot records the guild id, the forum id and the locale.
+  well, the bot records the guild id, the forum id and the locale, and
+  then registers the commands for that guild in the recorded locale
+  ("Registration" of R-018). When that registration fails, setup answers
+  with the text of `command.setup.commands_failed`, which names the
+  Discord error, and keeps the record; the next start or the next setup
+  registers the commands again.
 - **Where the choice is kept:** the record of setup is kept in the storage
   of R-013 of `specs/005-collect-jobs/spec.md`, next to the jobs, so it
   survives a restart, like the published jobs. The engine of that storage
@@ -171,10 +176,10 @@ template and a small, stable set of tags. Milestone: M2.
 - **One guild:** the bot keeps one record of setup. Setup in another guild
   than the recorded one answers with the text of `command.setup.other_guild`
   and changes nothing.
-- **Before the first setup:** there is no record. The bot collects and
-  publishes nothing. Every command other than `/vacant setup` answers, only
-  to the member who ran it, with the text of `command.setup.needed` and
-  changes nothing.
+- **Before the first setup:** there is no record, and the bot speaks `en`
+  (R-018). The bot collects and publishes nothing. Every command other than
+  `/vacant setup` answers, only to the member who ran it, with the text of
+  `command.setup.needed` and changes nothing.
 - **Change of locale:** setup with a `locale` other than the recorded one
   renames, in the forum, each tag of the 20 that it finds by its name in
   the recorded locale to its name in the new locale. A rename keeps the id,
@@ -184,7 +189,8 @@ template and a small, stable set of tags. Milestone: M2.
   give two tags the same name, setup fails before changing anything and
   names the tags. Posts already published keep their text; only new posts
   and the edits of R-040 use the new locale. The names of the roles of
-  R-037 follow the locale in the same way.
+  R-037 follow the locale in the same way, and so do the names and the
+  descriptions of the commands, which setup registers again (R-018).
 - **Acceptance:**
   - Given an empty forum, when `/vacant setup` runs twice, then the forum
     has exactly 20 tags. Given a job, then its post has at most 4 tags.
@@ -211,10 +217,10 @@ template and a small, stable set of tags. Milestone: M2.
     emoji is unchanged.
   - Given the registration of `/vacant setup`, then its option `forum`
     has `channel_types` `[15]` and its option `locale` has exactly the
-    choices `pt-BR` and `en`, and neither option is required.
+    choice values `pt-BR` and `en`, and neither option is required.
   - Given no record and the option `forum` set to an existing forum, when
     setup ends well, then the storage holds the guild id, that forum id
-    and the locale `pt-BR`, and no channel is created.
+    and the locale `en`, and no channel is created.
   - Given no record and no option `forum`, when setup runs with Manage
     Channels, then the bot creates one forum named by `forum.name` of the
     locale and records it. Given the same and no Manage Channels, then
@@ -245,6 +251,13 @@ template and a small, stable set of tags. Milestone: M2.
     then each of the 20 tags keeps its id and emoji and has its `en` name,
     the forum still has exactly 20 tags, the posts already published are
     unchanged and the record holds `en`.
+  - Given a record in `en`, when setup runs with `locale` `pt-BR`, then
+    the commands of the guild are `/vacant`, `/notificar` and `/vagas`, and
+    the guild has no command `/notify` or `/jobs`.
+  - Given setup that records the choice and a Discord error on the
+    registration of the commands, then the answer is the text of
+    `command.setup.commands_failed`, the record holds the new choice, and
+    the next start registers the commands in the recorded locale.
   - Given a forum set up in `pt-BR` that holds one of the 20 tags under
     both its `pt-BR` name and its `en` name, when setup runs with `en`,
     then it changes nothing, records nothing and names both tags.
@@ -294,9 +307,13 @@ template and a small, stable set of tags. Milestone: M2.
   - The member command `/notify`, with the subcommands `add` and `remove`,
     each with two optional string options: `area`, with the 14 areas as
     choices, and `level`, with the 6 levels as choices. At least one is
-    given. `add` gives the member the recorded roles of the chosen values
-    and `remove` takes them away. Any member can run it: it is not under
-    `/vacant` and its registration sets no `default_member_permissions`.
+    given. Its names follow the recorded locale (R-018): in `en`
+    `/notify add` and `/notify remove`, with the options `area` and
+    `level`; in `pt-BR` `/notificar adicionar` and `/notificar remover`,
+    with the options `area` and `nivel`. `add` gives the member the
+    recorded roles of the chosen values and `remove` takes them away. Any
+    member can run it: it is not under `/vacant` and its registration sets
+    no `default_member_permissions`.
     The answer is seen only by that member, with the text of
     `command.notify.done`, or of `command.notify.missing` when a chosen
     value has no recorded role, in which case nothing changes.
@@ -359,8 +376,13 @@ template and a small, stable set of tags. Milestone: M2.
     are unchanged.
   - Given the registration of `/notify`, then it has no
     `default_member_permissions`, its options `area` and `level` are string
-    options whose choices are the 14 areas and the 6 levels, it has no
+    options whose choice values are exactly the 14 area values and the 6
+    level values of the catalogs, it has no
     role option, and a member without Administrator can run it.
+  - Given a record in `pt-BR`, then the command is registered as
+    `/notificar` with the subcommands `adicionar` and `remover`, each with
+    the options `area` and `nivel`. Given a record in `en`, then it is
+    `/notify` with `add` and `remove`, each with `area` and `level`.
 
 ### R-038 — Publication order of a run
 
@@ -466,6 +488,16 @@ template and a small, stable set of tags. Milestone: M2.
   `/vacant setup`. The limit needs no configured role id and no gateway
   intent. The administrative commands are `/vacant setup`,
   `/vacant preview`, `/vacant roles setup` and `/vacant roles delete`.
+- **Names by locale:** the names of the administrative commands follow the
+  recorded locale like every command (R-018). The root `vacant` is the
+  name of the product and is the same in both locales; its subcommands and
+  options are translated:
+  - `en` `/vacant setup` with the options `forum` and `locale`; `pt-BR`
+    `/vacant configurar` with the options `forum` and `idioma`.
+  - `en` `/vacant preview`; `pt-BR` `/vacant previa`.
+  - `en` `/vacant roles setup`; `pt-BR` `/vacant cargos configurar`.
+  - `en` `/vacant roles delete`; `pt-BR` `/vacant cargos apagar`.
+  The rest of this spec names the commands by their `en` names.
 - **Member command:** `/notify` (R-037) is not administrative: any member
   of the guild can run it, and the bot does not check the Administrator
   bit for it. It changes only the notification roles of the member who
@@ -475,6 +507,10 @@ template and a small, stable set of tags. Milestone: M2.
   default Discord offers the command only to administrators. The
   administrators of a guild can change who sees a command in the settings
   of the guild, so the registration is not what guards the command.
+  Discord deletes those settings of a command that is deleted or renamed
+  ([Discord, Application Command Permissions](https://docs.discord.com/developers/interactions/application-commands#permissions)),
+  so a change of locale drops them for `/notify` and `/jobs`, and
+  administrators set them again.
 - **Check in the bot:** The check in the bot guards the command. Each
   interaction of a command in a guild carries the permissions of the
   invoking member in `member.permissions`, computed by Discord with the
@@ -486,6 +522,12 @@ template and a small, stable set of tags. Milestone: M2.
 - **Acceptance:**
   - Given the registration of `/vacant`, then its
     `default_member_permissions` is `"8"`.
+  - Given a record in `pt-BR`, then the root is `vacant` and its
+    subcommands are `configurar`, `previa` and the group `cargos` with
+    `configurar` and `apagar`, and `configurar` has the options `forum` and
+    `idioma`. Given a record in `en` or no record, then they are `setup`,
+    `preview` and the group `roles` with `setup` and `delete`, and `setup`
+    has the options `forum` and `locale`.
   - Given a member whose permissions hold the Administrator bit, when the
     member runs `/vacant setup`, then the command runs.
   - Given the owner of the guild, when the owner runs `/vacant setup`, then
@@ -506,18 +548,132 @@ template and a small, stable set of tags. Milestone: M2.
 ### R-018 — Messages and locales
 
 - **Requirement:** User-facing text lives in bundles under
-  `contracts/messages/` (`pt-BR` default, `en`). Repository text stays
+  `contracts/messages/` (`en` default, `pt-BR`). Repository text stays
   English (ER-002).
-- **Acceptance:** Given the bundles, then a parity test fails when a key is
-  missing in one locale. A scan for accented letters finds hits only in the
-  bundles. Given the keys `post.title.closed` and `post.notice.gone`, then
-  the parity test fails when the marker has more than 12 UTF-16 code units
-  or the notice has more than 100.
+- **One locale per bot:** the bot speaks the locale recorded by
+  `/vacant setup` (R-008), and `en` while there is no record. Every text
+  follows it: the replies, the posts, the tag names, the role names, and
+  the names and descriptions of every command, subcommand and option,
+  the search command (R-014 of `specs/006-search-jobs/spec.md`),
+  `/notify` (R-037) and `/vacant` (R-015) alike. Nothing follows the
+  language of the Discord client of a member or the `locale` of an
+  interaction.
+- **Names of the commands:** the bundles hold the name and the
+  description of each command, subcommand and option. Each name is 1 to
+  32 characters, holds only letters, digits, `-`, `_`, the modifier letter
+  apostrophe `U+02BC` and Devanagari or Thai characters, with no space, and
+  uses the lowercase variant of every letter that has one; each
+  description is 1 to 100 characters
+  ([Discord, Application Command Naming](https://docs.discord.com/developers/interactions/application-commands#application-command-object-application-command-naming)).
+  The names of the options of one command or subcommand differ from each
+  other, and the names of the commands of one locale differ from each other
+  ([Discord, Registering a Command](https://docs.discord.com/developers/interactions/application-commands#registering-a-command)).
+  These names have no accented letter in the `pt-BR` bundle, so a member
+  types them on any keyboard and this spec can write them (ER-002); the
+  descriptions may have accents.
+- **Choices of the options:** a choice has a name, which the member sees,
+  and a value, which the interaction carries. The bundles hold the name of
+  each choice: the 14 areas, the 6 levels, the work models and the
+  contract types of `/notify` (R-037) and of the search command, and the
+  choices of the option `locale` of `/vacant setup` (R-008). The value is
+  the stable key (the catalog value, or `en` and `pt-BR` for `locale`) and
+  is never translated, so the bot reads the same value in every locale. A
+  choice name is 1 to 100 characters; the naming rule above covers command
+  and option names only, so unlike them a choice name may hold spaces,
+  upper case and accents. A string value is at most 100 characters
+  ([Discord, Application Command Option Choice Structure](https://docs.discord.com/developers/interactions/application-commands#application-command-object-application-command-option-choice-structure)).
+- **Registration:** the bot registers its commands with the names and the
+  descriptions of one locale. The registration sets no
+  `name_localizations` and no `description_localizations`, so Discord
+  shows the same names to every member.
+  - With a record, the bot registers the commands for the recorded guild
+    with Bulk Overwrite Guild Application Commands
+    (`PUT /applications/{application.id}/guilds/{guild.id}/commands`), which
+    replaces the list of commands of the bot in that guild and takes effect
+    at once
+    ([Discord, Bulk Overwrite Guild Application Commands](https://docs.discord.com/developers/interactions/application-commands#bulk-overwrite-guild-application-commands)).
+    It then overwrites the list of global commands with an empty list
+    (`PUT /applications/{application.id}/commands`), so no global command
+    is left.
+  - Without a record there is no guild to register for, so the bot
+    registers the commands in `en` as global commands, available in every
+    guild that has the bot (Registering a Command).
+  - The bot registers at every start and at the end of every
+    `/vacant setup` that ends well (R-008). A change of locale is a new
+    registration with the names of the new locale.
+- **The names of the old locale:** the overwrite sends only the commands of
+  the recorded locale. The bot compares the list that Discord returns with
+  the list it sent and deletes, by its id, each command of the guild that
+  is not in the list it sent, so no command of the old locale is left. A
+  command whose name does not change (the root `vacant`) is updated and
+  keeps its settings in the guild; a command whose name changes is a new
+  command for Discord, which deletes the settings of the old one (R-015).
+  A member whose client still shows an old name and runs it gets the text
+  of `command.unknown`, and nothing changes.
+- **Limits:** a guild holds at most 100 `CHAT_INPUT` commands of one bot,
+  and Discord allows 200 creates of application commands per day per guild
+  (Registering a Command). The bot has three, and a change of locale creates
+  at most two (the root `vacant` keeps its name). A command and its options
+  hold at most 8000 characters of names, descriptions and values together
+  ([Discord, Slash Commands](https://docs.discord.com/developers/interactions/application-commands#slash-commands)).
+- **How the bot recognizes a command:** an interaction carries the names
+  as registered. The bot recognizes a command, a subcommand and an option
+  by their names in the recorded locale, `en` without a record.
+- **Acceptance:**
+  - Given the bundles, then a parity test fails when a key is missing in
+    one locale. A scan for accented letters finds hits only in the
+    bundles. Given the keys `post.title.closed` and `post.notice.gone`,
+    then the parity test fails when the marker has more than 12 UTF-16
+    code units or the notice has more than 100.
+  - Given a bundle without the name or the description of a command, a
+    subcommand or an option, then the parity test fails and names the key
+    and the locale.
+  - Given a command, subcommand or option name in a bundle with an upper
+    case letter, a space, an accented letter in `pt-BR`, or more than 32
+    characters, then the parity test fails. Given a description that is
+    empty or has more than 100 characters, then it fails. Given two options
+    of one command with the same name in one locale, or two commands with
+    the same name in one locale, then it fails.
+  - Given a bundle without the name of a choice, then the parity test
+    fails and names the key and the locale. Given a choice name that is
+    empty or has more than 100 characters, then it fails.
+  - Given a record in `pt-BR`, then the choice with the value `backend` of
+    the option `area` is registered with its name from the `pt-BR` bundle
+    and the value `backend`, and every other choice is registered with its
+    `pt-BR` name and the same value as in `en`.
+  - Given no record, then the bot replies, publishes and names tags and
+    roles in `en`, and its commands are global with the `en` names.
+  - Given a record in `pt-BR`, then the commands of the guild have the
+    `pt-BR` names, the list of global commands is empty, and no command has
+    `name_localizations` or `description_localizations`.
+  - Given a record in `pt-BR` and an interaction whose `locale` is `en-US`,
+    then the reply comes from the `pt-BR` bundle. Given a record in `en` and
+    an interaction whose `locale` is `pt-BR`, then it comes from the `en`
+    bundle.
+  - Given a record that changes from `pt-BR` to `en`, then the guild has
+    only the `en` commands, the root `vacant` keeps its id, and an
+    interaction of `/notificar` is answered with `command.unknown`.
+  - Given Discord returns, after the overwrite, a command that the bot did
+    not send, then the bot deletes it by its id.
 
 ## 3. Decisions
 
-- Q4 (2026-11-30): repository text is English; the bot speaks pt-BR, and the
-  bundles are ready for English and Spanish (R-018).
+- Q4 (2026-11-30, changed 2026-12-15): repository text is English; the
+  bot speaks the locale recorded by `/vacant setup`, English until then,
+  and the bundles are ready for Spanish (R-018).
+- Decided by the maintainer (2026-12-15): every command, with its
+  subcommands, options and descriptions, follows the recorded locale and
+  never the language of the Discord client; the bot registers its commands
+  for the guild and registers them again on a change of locale; the search
+  command is `/jobs search` in `en` and `/vagas buscar` in `pt-BR`, and the
+  notification command is `/notify` in `en` and `/notificar` in `pt-BR`
+  (R-018, R-037, R-014 of `specs/006-search-jobs/spec.md`); the root
+  `vacant` keeps its name in every locale, as the name of the product, and
+  only its subcommands and options are translated, with the `pt-BR` names
+  of R-015; the `pt-BR` names of the subcommands and options of
+  `/notificar` (R-037); names without accented letters (R-018); global
+  commands in `en` before the first setup, replaced by guild commands when
+  setup ends well (R-018).
 - Pending maintainer approval: the emoji table of R-008, and the rule that
   setup sets an emoji only on a tag it creates or finds without one and
   never replaces an emoji already set.
@@ -527,8 +683,8 @@ template and a small, stable set of tags. Milestone: M2.
   creates, renames and deletes the notification roles; a member gets a
   role by the community features of Discord or by a command of the bot
   (R-037).
-- Pending maintainer approval: the names `/vacant roles setup`,
-  `/vacant roles delete` and `/notify`; the rule that the bot changes only
+- Pending maintainer approval: the names `/vacant roles setup` and
+  `/vacant roles delete`; the rule that the bot changes only
   a role it created and recorded; roles created not mentionable, with
   Mention Everyone for the bot; one guild per bot; no collection before
   the first setup; the rename of tags and roles on a change of locale; the
@@ -544,13 +700,15 @@ template and a small, stable set of tags. Milestone: M2.
 
 ## 5. Contracts
 
-- `contracts/messages/`: the locale bundles (`pt-BR` default, `en`; room
-  for `es`). Accented text lives only here. R-008 and R-037 add the keys
-  `forum.name`, `command.setup.needed`, `command.setup.other_guild`,
-  `command.setup.forum_refused`, `command.roles.too_high`,
+- `contracts/messages/`: the locale bundles (`en` default, `pt-BR`; room
+  for `es`). Accented text lives only here. R-008, R-018 and R-037 add the
+  keys `forum.name`, `command.setup.needed`, `command.setup.other_guild`,
+  `command.setup.forum_refused`, `command.setup.commands_failed`,
+  `command.roles.too_high`,
   `command.notify.done`, `command.notify.missing`, `role.area.<value>` and
   `role.level.<value>`,
-  with the descriptions of the new commands and options; they enter the
+  with the names and the descriptions of every command, subcommand and
+  option, and the name of every choice, keyed by its value; they enter the
   bundles with the code that uses them.
 - `contracts/tag-emoji.yaml`: the emoji of each forum tag, by bundle key, as
   an ASCII code point (R-008). It does not depend on the locale.

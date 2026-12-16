@@ -59,7 +59,8 @@ release. Milestones: M1 and M5.
   only Discord setting in the environment. No variable holds a channel, a
   locale or a role:
   - the forum channel and the message locale are chosen by `/vacant setup`
-    and kept in storage (R-008 of `specs/004-publish-jobs/spec.md`);
+    and kept in storage (R-008 of `specs/004-publish-jobs/spec.md`); until
+    then the locale is `en` (R-018 of that spec);
   - the notification roles are created and recorded by the bot (R-037 of
     `specs/004-publish-jobs/spec.md`);
   - the administrative commands are limited by the Administrator
@@ -86,7 +87,7 @@ release. Milestones: M1 and M5.
   - Given a missing token, then the process exits non-zero with a message
     naming the variable and never printing a secret.
   - Given `DISCORD_TOKEN` and no other variable, then the configuration
-    loads.
+    loads. Given also no record of setup, then the message locale is `en`.
   - Given `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_APPLICATION_ID`,
     `MESSAGE_LOCALE` or `DISCORD_NOTIFY_ROLES` next to the token, then the
     configuration loads, the value is not used and the log has one warning
