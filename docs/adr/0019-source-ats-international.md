@@ -1,6 +1,6 @@
 # ADR-019: international applicant-tracking systems as sources
 
-Status: proposed
+Status: accepted
 Date: 2026-12-15
 
 ## Question
@@ -145,7 +145,9 @@ subdomain; no company host was requested, so their robots.txt is not known.
   and 2 failed, so it was only mapped: its host is disallowed to the bot.
 - **Recruitee.** The support center says the Careers Site API requires
   authentication with a token that the company generates [S19]. Same
-  problem as Workable.
+  problem as Workable. For both, the token is issued to the customer
+  company, not to developers by the site, so the key rule of ADR-007 does
+  not cover it, and research cannot get one.
 - **Personio.** A public XML feed per company at
   `https://{company}.jobs.personio.de/xml`, documented by Personio [S21]
   [S22]. Its terms could not be read (gate 1).
@@ -222,11 +224,10 @@ with a hand-written fixture.
 
 ### Strong currency
 
-R-003 says that nothing rejects a job for its salary, and no spec defines a
-strong currency. The bot therefore cannot skip a job paid in BRL or with no
-salary. A preference for strong currencies can only shape which companies a
-maintainer puts on the list, or become a spec change approved by a
-maintainer (ER-001). This ADR proposes neither.
+No spec change is needed. R-003 never rejects a job for its salary, and
+R-014 of `specs/006-search-jobs/spec.md` already sorts by salary kind:
+`fixed` first, then `range`, then `none` (after the priority languages).
+What limits the volume is the company list, not a currency rule.
 
 ### Volume and personal data
 
@@ -250,21 +251,18 @@ demographic questions, when `questions=true` [S3]; the adapter never sets it.
 - **Build for Ashby, SmartRecruiters, Workable or Recruitee.** Not possible
   under ADR-007: a disallowed host, terms that forbid, or a token per
   company.
-- **Ask for written permission.** A maintainer can write to Lever or
-  Greenhouse and ask whether a third-party reader may use the public API. A
-  yes is the proof that section 9 of ADR-007 asks for.
 - **Do not build.** No request to the boards and no risk.
 
 ## Decision
 
-No product is accepted now. Each stays rejected until a maintainer decides
-otherwise, because no product publishes terms that allow a third party to
-read its boards. Two products are deferred to a maintainer decision because
-every other gate passes or can pass; the rest are not built.
+Lever is accepted with the limits of this ADR (see the note below). No
+other product publishes terms that allow a third party to read its boards.
+Greenhouse is deferred to a maintainer decision because every other gate
+passes or can pass; the rest are not built.
 
 | Product | Decision | First gate that failed |
 | --- | --- | --- |
-| Lever | Defer; build with limits if accepted | Terms silent |
+| Lever | Build with limits | Terms silent; accepted by the maintainer |
 | Greenhouse | Defer | Terms silent; no salary period |
 | Teamtailor | Do not build | Terms silent; no country, no salary |
 | Personio | Do not build | Terms unreadable (429) |
@@ -273,11 +271,13 @@ every other gate passes or can pass; the rest are not built.
 | Recruitee | Do not build | Terms silent; token per company |
 | SmartRecruiters | Do not build | Terms forbid automatic means |
 
-If a maintainer accepts Lever, by recording in the pull request that the
-documentation sentence of [S8] is enough, or by a written permission from
-Lever, the decision for Lever becomes "build with limits", and the rules
-below apply. Greenhouse would follow the same rules, with the extra cost
-given under Requests per run.
+Note, 2026-12-15: the maintainer accepts Lever with the limits of this ADR,
+because robots.txt allows all and the documentation of [S8] says that
+published postings may be read by third parties. The terms are silent, and
+the maintainer assumes that risk.
+
+The rules below apply to Lever. Greenhouse would follow the same rules, with
+the extra cost given under Requests per run, if a maintainer accepts it.
 
 ### Rule for adding and removing a company
 
@@ -337,7 +337,7 @@ rule 2. Every case fits the minimum interval of 1 hour (ADR-007, section 4).
 A company with more than 50 jobs costs one request per extra page. The EU
 instance of Lever is a second host with its own limit.
 
-### Proposed issue, only if a maintainer accepts Lever
+### Proposed issue for Lever
 
 ```text
 Title: feat(sources): Lever postings adapter for listed companies
@@ -351,8 +351,7 @@ Verification: hand-written fixtures from the documented schema, a local
   test server, no network; one test per filter rule above; a page of more
   than 50 jobs; a 404 board; a salaryRange without interval is none.
 Out of scope: Greenhouse, any other ATS, discovering companies.
-Dependencies: the shared HTTP client (#70), robots.txt and limiter (#71),
-  the maintainer decision on the terms of Lever.
+Dependencies: the shared HTTP client (#70), robots.txt and limiter (#71).
 ```
 
 No issue is proposed for any other product.
@@ -360,25 +359,25 @@ No issue is proposed for any other product.
 ## Consequences
 
 - **Easier.** The rejections are recorded, so the next person who asks
-  about these eight products starts from here (R-012). If Lever is
-  accepted, the adapter is small: one documented JSON route, one request per
-  company and an ISO country code.
-- **Harder.** Without a maintainer decision no international ATS is read.
-  With it, the company list is manual work, and the remote scope still
+  about these eight products starts from here (R-012). The Lever adapter is
+  small: one documented JSON route, one request per company and an ISO
+  country code.
+- **Harder.** The company list is manual work, and the remote scope still
   depends on parsing location text.
+- **Risk.** The terms of Lever are silent, and the maintainer assumes that
+  risk. The maintainers will not write to Lever or to companies for
+  permission. If Lever or a company asks the bot to stop, section 8 of
+  ADR-007 applies.
 - **To watch.** A product may publish terms for readers of its API or a
-  public jobs API. Ashby may change the robots.txt of its API host. Each is a
-  reason for a new ADR that supersedes this one.
-- **Open points for the maintainer.**
-  - Decide whether the sentence of the Lever documentation [S8] is enough
-    under section 9 of ADR-007, or ask Lever in writing.
-  - The same for Greenhouse, where no sentence exists at all.
-  - Read `https://www.personio.com/legal/` by hand; it answered 429.
-  - The issue asks for jobs paid in a strong currency, which no spec
-    defines; see Strong currency.
+  public jobs API. Lever may change its documentation or its robots.txt.
+  Ashby may change the robots.txt of its API host. Each is a reason for a new
+  ADR that supersedes this one.
+- **Open point for the maintainer.** Greenhouse stays deferred: its terms
+  are silent and its documentation has no sentence about third-party
+  readers.
 - **Spec.** `specs/005-collect-jobs/spec.md` needs no change. This ADR edits
-  no protected file. The company list under `config/` exists only if a
-  maintainer accepts a product.
+  no protected file. The company list under `config/` is created by the
+  Lever adapter issue.
 
 ## Not examined
 
@@ -389,7 +388,7 @@ Rippling. A maintainer can ask for a new ADR for any of them.
 ## Checklist (ADR-007, section 10)
 
 ```text
-Source:            8 products (none accepted), see the Decision table
+Source:            8 products (Lever accepted), see the Decision table
 Host(s):           see the Gate 2 table
 Access date:       2026-12-15
 
@@ -416,7 +415,8 @@ Collection
 [ ] Fixture is hand-written, with no personal data: for the adapter issue
 
 Decision
-[x] Rejected until a maintainer decides: no terms allow third readers
+[x] Lever accepted with limits by the maintainer, who assumes the risk
+    of silent terms; the other seven are not accepted
 [x] How to stop the source: remove the product or company from the list
 ```
 
