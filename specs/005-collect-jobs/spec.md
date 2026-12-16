@@ -146,9 +146,90 @@ pending, posts it and records the thread id, which makes it published.
 
 - **Requirement:** Collection runs periodically per source, with its own
   interval, jitter and backoff after failures. The scheduler uses the
-  injected clock and stops cleanly on shutdown.
-- **Acceptance:** Given a fake clock, then two sources with different
-  intervals run at their own times, and a failing source backs off.
+  injected clock and stops cleanly on shutdown. It runs one source at a
+  time, as ADR-015 decides.
+- **Interval:** the adapter of each source declares its interval in code,
+  through the `JobSource` port, with the other settings of its source (as
+  for R-039), and the ADR of the source records the same. No setting or
+  environment variable changes it. A source that declares none gets the
+  default of 1 hour. An interval below 1 hour, the minimum of ADR-007, is
+  an error when the scheduler starts, and the bot does not start.
+- **Jitter:** each delay gets a jitter drawn by the injected random
+  function, where `J` is 10% of that delay. After a success or a start,
+  the delay is the interval and the jitter is uniform in `[0, +J]`, so a
+  source is never called faster than its interval. After a failure, the
+  delay is the backoff and the jitter is uniform in `[-J, +J]`.
+- **Backoff:** a failed collection (a `SourceReport.Err`, from the fetch or
+  the extraction) adds one to the count of consecutive failures of the
+  source, and the next run is due after `min(base * 2^(count-1), cap)`,
+  with a base of 1 minute and a cap of 1 hour, the values of section 6 of
+  ADR-007. The cap is never above the largest interval of any source. A
+  success sets the count to zero and the source returns to its interval. A
+  publish failure (R-010) never counts and never resets the count.
+- **First run after a start:** the scheduler keeps nothing in storage. At
+  every start, each source waits one interval, with jitter, before its
+  first run, and its failure count is zero, so a loop of restarts never
+  calls a source faster than its interval. A source that never ran is
+  treated the same way: it runs one interval after the start, never at
+  once.
+- **Longest run:** every request of a run takes at most the 15 second
+  timeout of R-011, and the 5 second rate limit only waits after a request
+  that took less, so a run takes at most its request count times 15
+  seconds, robots.txt fetches included. A `Retry-After` ends the run and
+  never makes it wait (ADR-007, section 6). Lever reads 50 jobs per page,
+  and each page of a company is one request (ADR-019), so each further
+  page of a company adds one request and up to 15 seconds. Neither this
+  spec nor ADR-019 caps the pages of a company, so the longest run of
+  Lever has no upper bound.
+- **Order:** when the loop is free, the source with the earliest due time
+  runs first; on a tie, the first by name runs first (ADR-015). A source
+  due during the run of another waits until that run ends, then runs in
+  that order, and its next delay is counted from the end of its own run.
+
+Intervals of the sources with a decision:
+
+| Source | ADR | Interval | Longest run |
+| --- | --- | --- | --- |
+| GitHub | ADR-010 | 1 hour | 5 requests, 1 min 15 s |
+| Jobicy | ADR-014 | 1 hour | 4 requests, 1 min, plus status checks |
+| Lever | ADR-019 | 1 hour | 51 requests, 12 min 45 s, plus pages |
+
+The longest run counts the robots.txt fetch. The Lever figure is for 50
+companies whose boards fit in one page of 50 jobs; each further page adds
+one request and up to 15 seconds, with no cap. The status checks of Jobicy
+are not measured; its adapter counts them in the same bound. TabNews,
+GitLab, LinkedIn, APInfo and the other rejected or deferred sources have no
+adapter and no interval.
+
+- **Acceptance:**
+  - Given a fake clock, then two sources with different intervals run at
+    their own times, and a failing source backs off.
+  - Given a source that declares no interval, then it runs every hour.
+  - Given a source that declares an interval of 59 minutes, then the
+    scheduler returns an error at start and runs nothing.
+  - Given an interval of 1 hour after a success or a start, and a random
+    function that returns the lowest value, then the delay is 1 hour;
+    given the highest value, then it is 1 hour 6 minutes.
+  - Given a first failure, and a random function that returns the lowest
+    value, then the delay is 54 seconds; given the highest value, then it
+    is 66 seconds.
+  - Given a source that fails three times in a row, then its delays are 1,
+    2 and 4 minutes, each within 10% jitter either way, and given seven or
+    more failures in a row, then the delay is 1 hour within 10% jitter
+    either way.
+  - Given the sources of the composition root, then the backoff cap is not
+    above the largest interval among them.
+  - Given a source that fails and then succeeds, then its next delay is its
+    interval again.
+  - Given a run with a publish failure and no source failure, then the
+    count of failures of the source does not change.
+  - Given a start, then no source runs before one interval has passed, and
+    a source that never ran waits the same.
+  - Given sources `b` due at 10:00 and `a` due at 10:05, both waiting while
+    a run ends at 10:10, then `b` runs first, because its due time is the
+    earliest.
+  - Given sources `b` and `a` due at the same time, then `a` runs first,
+    because it is the first by name.
 
 ## 5. Decisions as ADRs
 
