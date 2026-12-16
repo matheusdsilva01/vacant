@@ -24,8 +24,11 @@ advice: the maintainers decide.
 ## Evidence
 
 Access date: 2026-12-15. Every request was unauthenticated, used the
-User-Agent of ADR-007, and was sent at least 5 seconds after the previous
-one. No token or account was used (ER-009). No job board of a company was
+User-Agent of ADR-007, and was meant to be sent at least 5 seconds after
+the previous one to the same host. One exception is known: two requests to
+`www.greenhouse.com/legal` went out back to back. Some requests sent as
+separate steps had no timed pause; the time between steps was not
+measured. No token or account was used (ER-009). No job board of a company was
 requested and no posting was read, so nothing is quoted from a posting. The
 only job structures seen are the examples in the public documentation. No
 browser and no workaround was used: a page that answers 406 or 429, or that
