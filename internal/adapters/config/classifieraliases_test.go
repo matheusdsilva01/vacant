@@ -125,6 +125,37 @@ func TestClassifierAliasesFileClassifiesRealisticTitles(t *testing.T) {
 	}
 }
 
+func TestClassifierAliasesFileNamesTheContractTypes(t *testing.T) {
+	cases := []struct {
+		text string
+		want domain.ContractType
+	}{
+		{"CLT", domain.ContractEmployee},
+		{"PJ", domain.ContractContractor},
+		{"estagio", domain.ContractInternship},
+		{"est\xc3\xa1gio", domain.ContractInternship},
+		{"full-time employee", domain.ContractEmployee},
+		{"contractor", domain.ContractContractor},
+		{"B2B", domain.ContractContractor},
+		{"vaga efetiva", domain.ContractEmployee},
+		{"pessoa juridica", domain.ContractContractor},
+		{"Freelancer", domain.ContractContractor},
+		{"Internship", domain.ContractInternship},
+		{"full-time", ""},
+		{"part-time", ""},
+		{"no contract in this text", ""},
+		{"", ""},
+	}
+	classifier := classifierFrom(t, aliasesFile(t))
+	for _, c := range cases {
+		t.Run(c.text, func(t *testing.T) {
+			if got := classifier.Classify(c.text).ContractType; got != c.want {
+				t.Fatalf("Classify(%q).ContractType = %q, want %q", c.text, got, c.want)
+			}
+		})
+	}
+}
+
 func TestClassifierAliasesAreDataAContributorCanExtend(t *testing.T) {
 	original := aliasesFile(t)
 	extended := strings.Replace(original, `names: ["trainee"]`, `names: ["trainee", "aprendiz"]`, 1)
