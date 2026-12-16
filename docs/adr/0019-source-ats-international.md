@@ -138,7 +138,8 @@ subdomain; no company host was requested, so their robots.txt is not known.
   credential per source (ER-009). The keyless widget endpoint named by third
   parties is not in the official documentation, and an undocumented endpoint
   is not an API under ADR-007.
-- **SmartRecruiters.** Not mapped: gates 1 and 2 failed.
+- **SmartRecruiters.** A documented Posting API exists [S28], but gates 1
+  and 2 failed, so it was only mapped: its host is disallowed to the bot.
 - **Recruitee.** The support center says the Careers Site API requires
   authentication with a token that the company generates [S19]. Same
   problem as Workable.
@@ -177,7 +178,10 @@ documents `office`, `employmentType`, `seniority`, `schedule` and
 `yearsOfExperience`, and no salary, currency, country or remote field
 [S22]. Teamtailor lists title, description, date, URL, remote status,
 location, department, role and division, and no salary or country code
-[S24].
+[S24]. SmartRecruiters documents a location with a two-letter `country` and
+a `remote` flag, an `experienceLevel` and a `typeOfEmployment`, and no
+salary or currency field was found on the objects page [S28]; it has no
+remote scope and no work model beyond the flag.
 
 Lever is the best of the products. It is the only one with an ISO country
 code, and its salary carries a currency and an interval, which R-003 needs.
@@ -463,3 +467,5 @@ Accessed 2026-12-15.
   <https://www.teamtailor.com/en/terms-and-conditions/>
 - S27: robots.txt of `career.teamtailor.com`, the careers site of
   Teamtailor itself: <https://career.teamtailor.com/robots.txt>
+- S28: SmartRecruiters Posting API, objects:
+  <https://developers.smartrecruiters.com/docs/objects>
