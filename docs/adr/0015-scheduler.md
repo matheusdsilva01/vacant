@@ -1,6 +1,6 @@
 # ADR-015: Scheduler
 
-Status: proposed
+Status: accepted
 Date: 2026-12-15
 
 ## Question
