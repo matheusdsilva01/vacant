@@ -1,0 +1,142 @@
+package app_test
+
+import (
+	"slices"
+	"testing"
+
+	"vacant/internal/app"
+	"vacant/internal/domain"
+)
+
+func codesOf(countries []domain.Country) []string {
+	codes := make([]string, len(countries))
+	for i, country := range countries {
+		codes[i] = country.Code()
+	}
+	return codes
+}
+
+func TestExtractRemoteScopeWorldwide(t *testing.T) {
+	cases := []string{
+		"Remote, worldwide",
+		"Remoto, qualquer lugar",
+		"Remote - Anywhere",
+		"Remote, anywhere in the world",
+		"Remote (Global)",
+		"Remoto, qualquer lugar do mundo",
+		"WORLDWIDE",
+		"Remoto, mundo todo",
+		"Remote, globally",
+		"Remoto (em qualquer lugar)",
+		"Remote, Worldwide (any timezone)",
+	}
+	for _, text := range cases {
+		t.Run(text, func(t *testing.T) {
+			scope, ok := app.ExtractRemoteScope(text)
+			if !ok {
+				t.Fatalf("ExtractRemoteScope(%q) found no scope", text)
+			}
+			if scope.Kind() != domain.ScopeWorldwide {
+				t.Fatalf("ExtractRemoteScope(%q) kind = %q, want worldwide", text, scope.Kind())
+			}
+		})
+	}
+}
+
+func TestExtractRemoteScopeRegion(t *testing.T) {
+	cases := []string{
+		"Remote, LATAM",
+		"Remote, Latin America",
+		"Remoto, America Latina",
+		"Remoto - Am\xc3\xa9rica Latina",
+		"Remote (LatAm)",
+		"Remoto, Latinoamerica",
+		"LATAM, Latin America",
+	}
+	for _, text := range cases {
+		t.Run(text, func(t *testing.T) {
+			scope, ok := app.ExtractRemoteScope(text)
+			if !ok {
+				t.Fatalf("ExtractRemoteScope(%q) found no scope", text)
+			}
+			if scope.Kind() != domain.ScopeRegion || scope.Region() != domain.RegionLatam {
+				t.Fatalf("ExtractRemoteScope(%q) = %q %q, want region latam", text, scope.Kind(), scope.Region())
+			}
+		})
+	}
+}
+
+func TestExtractRemoteScopeCountries(t *testing.T) {
+	cases := []struct {
+		text string
+		want []string
+	}{
+		{"Remote, US only", []string{"US"}},
+		{"Remote, Portugal and Spain", []string{"PT", "ES"}},
+		{"Remoto, Brasil e Portugal", []string{"BR", "PT"}},
+		{"Remote, Brazil, Argentina, Portugal", []string{"BR", "AR", "PT"}},
+		{"Remote, United States and Canada only", []string{"US", "CA"}},
+		{"Remoto, somente Portugal", []string{"PT"}},
+		{"Remote, UK", []string{"GB"}},
+		{"Remote - Brazil only", []string{"BR"}},
+		{"Remote, Portugal; Spain", []string{"PT", "ES"}},
+		{"Remoto, apenas Brasil", []string{"BR"}},
+		{"Remote (Germany or France)", []string{"DE", "FR"}},
+		{"Remote, Portugal, Portugal", []string{"PT"}},
+		{"Remote, open to Brazil", []string{"BR"}},
+		{"Remote, Sao Paulo, Brasil", []string{"BR"}},
+	}
+	for _, c := range cases {
+		t.Run(c.text, func(t *testing.T) {
+			scope, ok := app.ExtractRemoteScope(c.text)
+			if !ok {
+				t.Fatalf("ExtractRemoteScope(%q) found no scope", c.text)
+			}
+			if scope.Kind() != domain.ScopeCountries {
+				t.Fatalf("ExtractRemoteScope(%q) kind = %q, want countries", c.text, scope.Kind())
+			}
+			if got := codesOf(scope.Countries()); !slices.Equal(got, c.want) {
+				t.Fatalf("ExtractRemoteScope(%q) countries = %v, want %v", c.text, got, c.want)
+			}
+		})
+	}
+}
+
+func TestExtractRemoteScopeKeepsBrazilOutOfAListThatDoesNotNameIt(t *testing.T) {
+	for _, text := range []string{"Remote, US only", "Remote, Portugal and Spain"} {
+		scope, ok := app.ExtractRemoteScope(text)
+		if !ok {
+			t.Fatalf("ExtractRemoteScope(%q) found no scope", text)
+		}
+		if slices.Contains(codesOf(scope.Countries()), "BR") {
+			t.Fatalf("ExtractRemoteScope(%q) includes BR", text)
+		}
+		if scope.OpenToBrazil() {
+			t.Fatalf("ExtractRemoteScope(%q) is open to Brazil", text)
+		}
+	}
+}
+
+func TestExtractRemoteScopeFindsNoScopeWhenNothingIsClear(t *testing.T) {
+	cases := []string{
+		"",
+		"Remote",
+		"Remoto",
+		"Hybrid",
+		"Sao Paulo",
+		"Remote, any timezone",
+		"Remote, Europe only",
+		"Remote, worldwide or Brazil",
+		"Remote, LATAM or Portugal",
+		"Remote, worldwide, LATAM",
+		"Remote, Brazil, Latin America",
+		"Remote, somewhere nice",
+	}
+	for _, text := range cases {
+		t.Run(text, func(t *testing.T) {
+			if scope, ok := app.ExtractRemoteScope(text); ok {
+				t.Fatalf("ExtractRemoteScope(%q) = %q, want no scope", text, scope.Kind())
+			}
+		})
+	}
+}

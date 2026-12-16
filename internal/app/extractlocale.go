@@ -23,7 +23,7 @@ func countryNames() []countryName {
 	return []countryName{
 		{"brasil", "BR"}, {"brazil", "BR"},
 		{"portugal", "PT"},
-		{"united states", "US"}, {"united states of america", "US"}, {"usa", "US"},
+		{"united states", "US"}, {"united states of america", "US"}, {"usa", "US"}, {"us", "US"},
 		{"estados unidos", "US"}, {"eua", "US"},
 		{"united kingdom", "GB"}, {"uk", "GB"}, {"great britain", "GB"},
 		{"england", "GB"}, {"reino unido", "GB"},
