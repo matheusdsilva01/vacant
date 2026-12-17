@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -112,7 +113,10 @@ type clientRig struct {
 	sleeps []time.Duration
 }
 
-func (r *clientRig) sleep(_ context.Context, d time.Duration) error {
+func (r *clientRig) sleep(ctx context.Context, d time.Duration) error {
+	if deadline, bounded := ctx.Deadline(); bounded {
+		return fmt.Errorf("wait of %v under the deadline %v: %w", d, deadline, context.DeadlineExceeded)
+	}
 	r.sleeps = append(r.sleeps, d)
 	r.clock.Advance(d)
 	return nil
@@ -198,9 +202,11 @@ func TestDefaultClientConfigFollowsADR007(t *testing.T) {
 	}
 }
 
-func TestClientGivesEveryRequestADeadline(t *testing.T) {
-	host := startPageHost(t, answerOK(t, ""))
-	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.Timeout = time.Nanosecond })
+func TestClientTimesOutASlowServer(t *testing.T) {
+	host := startPageHost(t, func(_ http.ResponseWriter, r *http.Request, _ int) {
+		<-r.Context().Done()
+	})
+	client := clientWith(func(cfg *etiquette.ClientConfig) { cfg.Timeout = 200 * time.Millisecond })
 
 	resp, err := client.Get(context.Background(), host.jobsURL)
 
@@ -208,8 +214,38 @@ func TestClientGivesEveryRequestADeadline(t *testing.T) {
 		t.Fatalf("Get error = %v, want context.DeadlineExceeded", err)
 	}
 	assertNoResponse(t, resp)
-	if pages, robots := len(host.recorded()), host.robotsRequests(); pages != 0 || robots != 0 {
-		t.Errorf("requests pages=%d robots=%d, want none after the deadline passed", pages, robots)
+	if got := len(host.recorded()); got != 1 {
+		t.Errorf("page requests = %d, want 1", got)
+	}
+}
+
+func TestClientDoesNotCountTheWaitsInTheTimeout(t *testing.T) {
+	const timeout = 2 * time.Second
+	host := startPageHost(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		next := map[string]string{"/jobs": "/one", "/one": "/two", "/two": "/three"}
+		if to, ok := next[r.URL.Path]; ok {
+			http.Redirect(w, r, to, http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		writeBody(t, w, []byte("final page"))
+	})
+	rig := newClientRig(func(cfg *etiquette.ClientConfig) { cfg.Timeout = timeout })
+
+	resp := mustGet(t, rig.client, host.jobsURL)
+
+	if string(resp.Body) != "final page" {
+		t.Errorf("Body = %q, want the final page", resp.Body)
+	}
+	if got := len(host.recorded()); got != 4 {
+		t.Errorf("page requests = %d, want the first plus 3 redirects", got)
+	}
+	var waited time.Duration
+	for _, d := range rig.sleeps {
+		waited += d
+	}
+	if waited <= timeout {
+		t.Errorf("waited %v in total, want more than the %v timeout", waited, timeout)
 	}
 }
 

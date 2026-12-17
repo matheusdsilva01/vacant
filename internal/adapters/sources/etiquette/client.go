@@ -89,8 +89,6 @@ func keepRedirectResponse(*http.Request, []*http.Request) error {
 }
 
 func (c *Client) Get(ctx context.Context, target string) (Response, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
 	next, err := url.Parse(target)
 	if err != nil {
 		return Response{}, fmt.Errorf("parse %s: %w", target, err)
@@ -99,16 +97,15 @@ func (c *Client) Get(ctx context.Context, target string) (Response, error) {
 	header.Set("User-Agent", c.userAgent)
 	setValidators(header, c.known(target))
 	for hops := 0; ; hops++ {
-		resp, err := c.send(ctx, next, header)
+		if err := c.admit(ctx, next); err != nil {
+			return Response{}, fmt.Errorf("get %s: %w", target, err)
+		}
+		answer, location, err := c.exchange(ctx, target, next, header)
 		if err != nil {
 			return Response{}, fmt.Errorf("get %s: %w", target, err)
 		}
-		location, redirected := redirectTarget(resp)
-		if !redirected {
-			return c.read(target, resp)
-		}
-		if err := resp.Body.Close(); err != nil {
-			return Response{}, fmt.Errorf("get %s: close redirect body: %w", target, err)
+		if location == nil {
+			return answer, nil
 		}
 		if hops == c.maxRedirects {
 			return Response{}, fmt.Errorf("get %s: %w: stopped after %d", target, ErrTooManyRedirects, hops)
@@ -133,20 +130,27 @@ func redirectTarget(resp *http.Response) (*url.URL, bool) {
 	return location, true
 }
 
-func (c *Client) send(ctx context.Context, target *url.URL, header http.Header) (*http.Response, error) {
-	if err := c.admit(ctx, target); err != nil {
-		return nil, err
-	}
+func (c *Client) exchange(ctx context.Context, key string, target *url.URL, header http.Header) (Response, *url.URL, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("build request for %s: %w", target, err)
+		return Response{}, nil, fmt.Errorf("build request for %s: %w", target, err)
 	}
 	req.Header = header
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("send %s: %w", target, err)
+		return Response{}, nil, fmt.Errorf("send %s: %w", target, err)
 	}
-	return resp, nil
+	location, redirected := redirectTarget(resp)
+	if !redirected {
+		answer, err := c.read(key, resp)
+		return answer, nil, err
+	}
+	if err := resp.Body.Close(); err != nil {
+		return Response{}, nil, fmt.Errorf("close redirect body of %s: %w", target, err)
+	}
+	return Response{}, location, nil
 }
 
 func (c *Client) read(target string, resp *http.Response) (Response, error) {
