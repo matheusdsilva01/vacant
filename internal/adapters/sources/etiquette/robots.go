@@ -103,7 +103,9 @@ func (c *RobotsChecker) fetch(ctx context.Context, origin, host string) (robotsE
 		return robotsEntry{}, fmt.Errorf("wait before robots.txt of %s: %w", host, err)
 	}
 	now := c.clock.Now()
-	resp, err := c.get(ctx, origin+"/robots.txt")
+	exchangeCtx, cancel := c.exchangeContext(ctx)
+	defer cancel()
+	resp, err := c.get(exchangeCtx, origin+"/robots.txt")
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return robotsEntry{}, fmt.Errorf("fetch robots.txt of %s: %w", host, ctxErr)
@@ -115,6 +117,13 @@ func (c *RobotsChecker) fetch(ctx context.Context, origin, host string) (robotsE
 		return unreachableRobots(now, fmt.Sprintf("close body: %v", err)), nil
 	}
 	return entry, nil
+}
+
+func (c *RobotsChecker) exchangeContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.client.Timeout <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, c.client.Timeout)
 }
 
 func (c *RobotsChecker) get(ctx context.Context, target string) (*http.Response, error) {

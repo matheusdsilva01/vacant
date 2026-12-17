@@ -1,0 +1,50 @@
+id: no-http-client-outside-etiquette
+valid:
+  - |
+    func build() *etiquette.Client {
+        return etiquette.NewClient(etiquette.DefaultClientConfig(version), clock, sleep)
+    }
+  - |
+    func fetch(c *http.Client, r *http.Request) {
+        c.Do(r)
+    }
+  - |
+    var s = &http.Server{ReadHeaderTimeout: time.Second}
+  - |
+    var s http.Server
+invalid:
+  - |
+    var c = &http.Client{Timeout: time.Second}
+  - |
+    var c = http.Client{Timeout: time.Second}
+  - |
+    func build() *http.Client {
+        return new(http.Client)
+    }
+  - |
+    var c http.Client
+  - |
+    func fetch() {
+        var c http.Client
+        c.Do(r)
+    }
+  - |
+    func fetch() {
+        http.Get("https://x.test")
+    }
+  - |
+    func fetch() {
+        http.Head("https://x.test")
+    }
+  - |
+    func fetch() {
+        http.Post("https://x.test", "text/plain", nil)
+    }
+  - |
+    func fetch() {
+        http.PostForm("https://x.test", nil)
+    }
+  - |
+    func fetch() {
+        c := http.DefaultClient
+    }
