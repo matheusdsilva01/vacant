@@ -26,14 +26,24 @@ type recordedRequest struct {
 type respondFunc func(w http.ResponseWriter, r *http.Request, call int)
 
 type pageHost struct {
-	jobsURL  string
-	mu       sync.Mutex
-	requests []recordedRequest
-	respond  respondFunc
+	base       string
+	jobsURL    string
+	robots     string
+	mu         sync.Mutex
+	robotsHits int
+	requests   []recordedRequest
+	respond    respondFunc
 }
 
 func (h *pageHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
+	if r.URL.Path == "/robots.txt" {
+		h.robotsHits++
+		robots := h.robots
+		h.mu.Unlock()
+		answerRobots(w, robots)
+		return
+	}
 	h.requests = append(h.requests, recordedRequest{
 		agent:           r.Header.Get("User-Agent"),
 		acceptEncoding:  r.Header.Get("Accept-Encoding"),
@@ -46,16 +56,39 @@ func (h *pageHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, call)
 }
 
+func answerRobots(w http.ResponseWriter, robots string) {
+	if robots == "" {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	if written, err := io.WriteString(w, robots); err != nil || written != len(robots) {
+		http.Error(w, "write robots.txt", http.StatusInternalServerError)
+	}
+}
+
 func (h *pageHost) recorded() []recordedRequest {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return append([]recordedRequest(nil), h.requests...)
 }
 
+func (h *pageHost) robotsRequests() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.robotsHits
+}
+
 func startPageHost(t *testing.T, respond respondFunc) *pageHost {
 	t.Helper()
-	host := &pageHost{respond: respond}
-	host.jobsURL = testkit.NewServer(t, host).URL + "/jobs"
+	return startPageHostWithRobots(t, "", respond)
+}
+
+func startPageHostWithRobots(t *testing.T, robots string, respond respondFunc) *pageHost {
+	t.Helper()
+	host := &pageHost{robots: robots, respond: respond}
+	host.base = testkit.NewServer(t, host).URL
+	host.jobsURL = host.base + "/jobs"
 	return host
 }
 
@@ -73,14 +106,34 @@ func answerOK(t *testing.T, body string) respondFunc {
 	}
 }
 
+type clientRig struct {
+	client *etiquette.Client
+	clock  *testkit.FakeClock
+	sleeps []time.Duration
+}
+
+func (r *clientRig) sleep(_ context.Context, d time.Duration) error {
+	r.sleeps = append(r.sleeps, d)
+	r.clock.Advance(d)
+	return nil
+}
+
+func newClientRig(change func(cfg *etiquette.ClientConfig)) *clientRig {
+	cfg := etiquette.DefaultClientConfig("1.2.3")
+	change(&cfg)
+	rig := &clientRig{clock: testkit.NewFakeClock(testStart)}
+	rig.client = etiquette.NewClient(cfg, rig.clock, rig.sleep)
+	return rig
+}
+
+func keepDefaults(*etiquette.ClientConfig) {}
+
 func newTestClient() *etiquette.Client {
-	return etiquette.NewClient(etiquette.DefaultClientConfig("1.2.3"))
+	return newClientRig(keepDefaults).client
 }
 
 func clientWith(change func(cfg *etiquette.ClientConfig)) *etiquette.Client {
-	cfg := etiquette.DefaultClientConfig("1.2.3")
-	change(&cfg)
-	return etiquette.NewClient(cfg)
+	return newClientRig(change).client
 }
 
 func mustGet(t *testing.T, client *etiquette.Client, target string) etiquette.Response {
@@ -117,7 +170,7 @@ func TestClientSendsTheUserAgentOfADR007(t *testing.T) {
 func TestClientSendsDevUserAgentWithoutVersion(t *testing.T) {
 	host := startPageHost(t, answerOK(t, ""))
 
-	mustGet(t, etiquette.NewClient(etiquette.DefaultClientConfig("")), host.jobsURL)
+	mustGet(t, clientWith(func(cfg *etiquette.ClientConfig) { cfg.Version = "" }), host.jobsURL)
 
 	want := "Vacant/dev (+" + etiquette.ProjectURL + ")"
 	if got := host.recorded()[0].agent; got != want {
@@ -137,6 +190,9 @@ func TestDefaultClientConfigFollowsADR007(t *testing.T) {
 	if cfg.MaxRedirects != 5 {
 		t.Errorf("MaxRedirects = %d, want 5", cfg.MaxRedirects)
 	}
+	if cfg.RequestInterval != 5*time.Second {
+		t.Errorf("RequestInterval = %v, want 5s", cfg.RequestInterval)
+	}
 	if cfg.Version != "1.2.3" {
 		t.Errorf("Version = %q, want 1.2.3", cfg.Version)
 	}
@@ -152,8 +208,8 @@ func TestClientGivesEveryRequestADeadline(t *testing.T) {
 		t.Fatalf("Get error = %v, want context.DeadlineExceeded", err)
 	}
 	assertNoResponse(t, resp)
-	if got := len(host.recorded()); got != 0 {
-		t.Errorf("requests = %d, want 0 after the deadline passed", got)
+	if pages, robots := len(host.recorded()), host.robotsRequests(); pages != 0 || robots != 0 {
+		t.Errorf("requests pages=%d robots=%d, want none after the deadline passed", pages, robots)
 	}
 }
 
@@ -186,6 +242,80 @@ func TestClientReturnsTheBodyAndStatus(t *testing.T) {
 	}
 	if resp.NotModified {
 		t.Error("NotModified = true on a first 200")
+	}
+}
+
+func TestClientMakesNoRequestToADisallowedPath(t *testing.T) {
+	host := startPageHostWithRobots(t, "User-agent: *\nDisallow: /jobs\n", answerOK(t, "page"))
+
+	resp, err := newTestClient().Get(context.Background(), host.jobsURL)
+
+	if !errors.Is(err, etiquette.ErrBlockedByRobots) {
+		t.Fatalf("Get error = %v, want ErrBlockedByRobots", err)
+	}
+	assertNoResponse(t, resp)
+	if got := len(host.recorded()); got != 0 {
+		t.Errorf("page requests = %d, want 0", got)
+	}
+	if got := host.robotsRequests(); got != 1 {
+		t.Errorf("robots.txt requests = %d, want 1", got)
+	}
+}
+
+func TestClientWaitsBeforeTheSecondRequestToAHost(t *testing.T) {
+	host := startPageHost(t, answerOK(t, "page"))
+	rig := newClientRig(keepDefaults)
+
+	mustGet(t, rig.client, host.jobsURL)
+	waitsAfterFirst := len(rig.sleeps)
+	mustGet(t, rig.client, host.jobsURL)
+
+	if got := len(host.recorded()); got != 2 {
+		t.Fatalf("page requests = %d, want 2", got)
+	}
+	if len(rig.sleeps) != waitsAfterFirst+1 {
+		t.Fatalf("sleeps = %v, want one more wait for the second request", rig.sleeps)
+	}
+	if got := rig.sleeps[len(rig.sleeps)-1]; got != 5*time.Second {
+		t.Errorf("second request waited %v, want 5s", got)
+	}
+}
+
+func TestClientChecksARedirectToAnotherHost(t *testing.T) {
+	target := startPageHost(t, answerOK(t, "moved page"))
+	origin := startPageHost(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		http.Redirect(w, r, target.jobsURL, http.StatusFound)
+	})
+	rig := newClientRig(keepDefaults)
+
+	resp := mustGet(t, rig.client, origin.jobsURL)
+
+	if string(resp.Body) != "moved page" {
+		t.Errorf("Body = %q, want the moved page", resp.Body)
+	}
+	if got := target.robotsRequests(); got != 1 {
+		t.Errorf("robots.txt requests on the new host = %d, want 1", got)
+	}
+	want := []time.Duration{5 * time.Second, 5 * time.Second}
+	if len(rig.sleeps) != len(want) || rig.sleeps[0] != want[0] || rig.sleeps[1] != want[1] {
+		t.Errorf("sleeps = %v, want %v: one wait per host before its page", rig.sleeps, want)
+	}
+}
+
+func TestClientRefusesARedirectToADisallowedPath(t *testing.T) {
+	target := startPageHostWithRobots(t, "User-agent: Vacant\nDisallow: /jobs\n", answerOK(t, "moved page"))
+	origin := startPageHost(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		http.Redirect(w, r, target.jobsURL, http.StatusFound)
+	})
+
+	resp, err := newTestClient().Get(context.Background(), origin.jobsURL)
+
+	if !errors.Is(err, etiquette.ErrBlockedByRobots) {
+		t.Fatalf("Get error = %v, want ErrBlockedByRobots", err)
+	}
+	assertNoResponse(t, resp)
+	if got := len(target.recorded()); got != 0 {
+		t.Errorf("page requests on the new host = %d, want 0", got)
 	}
 }
 
@@ -266,8 +396,8 @@ func TestClientReusesTheCachedBodyOn304(t *testing.T) {
 	first := mustGet(t, client, host.jobsURL)
 	second := mustGet(t, client, host.jobsURL)
 
-	if first.NotModified {
-		t.Error("first NotModified = true, want false")
+	if first.NotModified || string(first.Body) != "first page" {
+		t.Errorf("first response = %+v, want the first page", first)
 	}
 	if !second.NotModified {
 		t.Error("NotModified = false after a 304")
@@ -290,7 +420,7 @@ func TestClientReusesTheCachedBodyOn304(t *testing.T) {
 	}
 }
 
-func TestClientReplacesTheCacheOnANewPage(t *testing.T) {
+func TestClientReplacesTheValidatorsOnANewPage(t *testing.T) {
 	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, call int) {
 		if call > 2 {
 			w.WriteHeader(http.StatusNotModified)
@@ -311,8 +441,8 @@ func TestClientReplacesTheCacheOnANewPage(t *testing.T) {
 	if string(first.Body) != "first page" || string(second.Body) != "second page" {
 		t.Errorf("bodies = %q, %q, want the first then the second page", first.Body, second.Body)
 	}
-	if string(third.Body) != "second page" {
-		t.Errorf("Body = %q, want the second page", third.Body)
+	if !third.NotModified || string(third.Body) != "second page" {
+		t.Errorf("third response = %+v, want NotModified with the second page", third)
 	}
 	if got := host.recorded()[2].ifNoneMatch; got != `"v2"` {
 		t.Errorf("If-None-Match = %q, want %q", got, `"v2"`)
@@ -334,7 +464,7 @@ func TestClientSendsNoValidatorsWithoutThem(t *testing.T) {
 	}
 }
 
-func TestClientDoesNotCacheAnErrorAnswer(t *testing.T) {
+func TestClientDoesNotKeepValidatorsOfAnErrorAnswer(t *testing.T) {
 	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
 		w.Header().Set("ETag", `"error"`)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -353,7 +483,7 @@ func TestClientDoesNotCacheAnErrorAnswer(t *testing.T) {
 	}
 }
 
-func TestClientReturnsAnEmpty304WithoutACachedPage(t *testing.T) {
+func TestClientReturnsAnEmpty304WithoutValidators(t *testing.T) {
 	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
 		w.WriteHeader(http.StatusNotModified)
 	})
@@ -389,6 +519,15 @@ func TestClientRejectsAnInvalidURL(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("Get error = nil, want an error for an invalid URL")
+	}
+	assertNoResponse(t, resp)
+}
+
+func TestClientRejectsAURLWithoutHost(t *testing.T) {
+	resp, err := newTestClient().Get(context.Background(), "/jobs")
+
+	if err == nil {
+		t.Fatal("Get error = nil, want an error for a URL without host")
 	}
 	assertNoResponse(t, resp)
 }
