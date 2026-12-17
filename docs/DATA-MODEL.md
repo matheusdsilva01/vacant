@@ -1,6 +1,9 @@
 # Data model of the storage
 
-Status: proposal, decisions A to G wait for a maintainer
+Status: approved by the maintainer on 2026-12-16, with decisions A to G as
+recommended and the answers to AS-1, AS-2, AS-10, AS-11 and AS-14 (section
+8). Still waiting for a signed commit of the maintainer: the change of 005
+R-010 of decision E, and the text of section 7 for `CONTRIBUTING.md`.
 Date: 2026-12-16
 
 This document is the logical model of the storage chosen in ADR-006
@@ -94,20 +97,24 @@ injected clock (ADR-006, "How it is used"). A Discord id is `TEXT`, as in
 | `gone_at`          | INTEGER | yes  | planned. 005 R-039, 003 R-009: the   |
 |                    |         |      | time the job became gone             |
 | `action_state`     | TEXT    | yes  | planned. 004 R-040, 003 R-009:       |
-|                    |         |      | `pending`, `done`, `given-up`        |
-| `action_attempts`  | INTEGER | no   | planned. 004 R-040: the number of    |
+|                    |         |      | `pending`, `done`, `given-up`; null  |
+|                    |         |      | unless gone and with a post (F7)     |
+| `action_attempts`  | INTEGER | no   | planned. 004 R-040: the failed       |
 |                    |         |      | attempts, at most 5; starts at 0     |
+| `action_steps`     | INTEGER | no   | planned. 004 R-040: the finished     |
+|                    |         |      | steps, 0 to 3; starts at 0           |
 
 "Units" are UTF-16 code units, counted after trimming (003 R-001).
 
-Two things that a spec requires have no column in any list above, and
-section 8 asks the maintainer about them:
+Two answers of the maintainer (2026-12-16) shape the gone group:
 
 - 004 R-040 says that a step of the action that already finished is not
-  repeated (AS-1). Something must record which step finished.
+  repeated (AS-1). The maintainer decided that a column holds the number
+  of finished steps, 0 to 3. The name `action_steps` (INTEGER, not null,
+  starts at 0) is a proposal for the migration issue.
 - 004 R-040 says "the number of attempts", and also that the action is
-  `given-up` after it "has failed 5 times in all" (AS-2). The column counts
-  failed attempts here.
+  `given-up` after it "has failed 5 times in all" (AS-2). The maintainer
+  decided that `action_attempts` counts failed attempts.
 
 ### 2.2 Table stack_language (planned, decision A)
 
@@ -227,6 +234,7 @@ erDiagram
         int gone_at "null"
         text action_state "null"
         int action_attempts
+        int action_steps
     }
     STACK_LANGUAGE {
         text fingerprint PK, FK
@@ -300,8 +308,9 @@ key dependencies in one line.
 - **F6**: `thread_id is null -> state`. A condition on a column, not a
   column. Rule: 003 R-009; a job is pending until its thread id is
   recorded.
-- **F7**: `action_state` is set if and only if `gone_at` is set. Rule: 005
-  R-039 and 004 R-040; the action exists only for a gone job.
+- **F7**: `action_state` is set if and only if `gone_at` is set and
+  `thread_id` is set. Rule: 005 R-039 and 004 R-040; the action acts on a
+  post, so a gone job with no post has a null `action_state`.
 - **F8**: `action_attempts = 5` and not done `-> action_state` is
   `given-up`. Rule: 004 R-040; given up after 5 failures.
 
@@ -419,21 +428,23 @@ not in BCNF is not in that form either.
 
 ### 4.2 Result
 
-| Form | job now | job next | child tables | rejection | setup | role |
-| ---- | ------- | -------- | ------------ | --------- | ----- | ---- |
-| 1NF  | no      | yes      | yes          | yes       | yes   | yes  |
-| 2NF  | yes     | yes      | yes          | yes       | yes   | yes  |
-| 3NF  | no      | no       | yes          | yes       | yes   | yes  |
-| EKNF | no      | no       | yes          | yes       | yes   | yes  |
-| BCNF | no      | no       | yes          | yes       | yes   | yes  |
-| 4NF  | no      | no       | yes          | yes       | yes   | yes  |
-| ETNF | no      | no       | yes          | yes       | yes   | yes  |
-| 5NF  | no      | no       | yes          | yes       | yes   | yes  |
-| DKNF | no      | no       | no           | yes       | yes   | no   |
-| 6NF  | no      | no       | yes          | no        | no    | yes  |
+| Form | job now | job next | stack | remote | rejection | setup | role |
+| ---- | ------- | -------- | ----- | ------ | --------- | ----- | ---- |
+| 1NF  | no      | yes      | yes   | yes    | yes       | yes   | yes  |
+| 2NF  | yes     | yes      | yes   | yes    | yes       | yes   | yes  |
+| 3NF  | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| EKNF | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| BCNF | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| 4NF  | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| ETNF | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| 5NF  | no      | no       | yes   | yes    | yes       | yes   | yes  |
+| DKNF | no      | no       | yes   | no     | yes       | yes   | no   |
+| 6NF  | no      | no       | yes   | yes    | no        | no    | yes  |
 
-"Child tables" is `stack_language` and `remote_country`, which have the
-same result. "Job next" is `job` after decision A, with decision B kept as
+"Stack" is `stack_language` and "remote" is `remote_country`. They differ
+only in DKNF: the rule of the scope `countries` (decision A) concerns
+`remote_country` alone. "Job next" is `job` after decision A, with
+decision B kept as
 recommended and with the planned columns. Its failures are the accepted
 exceptions of 4.4.
 
@@ -476,11 +487,14 @@ as F4 and F6.
 - 3NF, EKNF, BCNF: yes. There is no dependency beyond the key.
 - 4NF, ETNF, 5NF: yes. Only trivial multivalued dependencies; this is the
   reason the two lists are two tables (A4 would break 4NF).
-- DKNF: no, as a pair with `job`. The rule "the scope `countries` needs at
-  least one country" is a constraint across two tables. It is neither a
-  domain nor a key constraint (decision A). `stack_language` alone has no
-  such rule and passes.
-- 6NF: yes. The table is a key and no other attribute.
+- DKNF of `stack_language`: yes. Its constraints are the key, the domain
+  of `language` and the reference to `job`; no rule across tables
+  concerns it.
+- DKNF of `remote_country`: no. The rule "the scope `countries` needs at
+  least one country, and the other scopes none" is a constraint across
+  `job` and this table. It is neither a domain nor a key constraint
+  (decision A).
+- 6NF, both: yes. Each table is a key and no other attribute.
 
 **Rejection.**
 
@@ -538,9 +552,9 @@ What each accepted exception costs, and what keeps it safe:
   shape and the CHECK `(state = 'published') = (thread_id is not null)`,
   all in 0001 and tested by `TestJobTableEnforcesTheShapeOfAJob`. The
   decision of each is B.
-- **F7, F8 (the gone group).** Cost: the same, and one more rule: the
-  group is all null or all set. Constraint: CHECKs written in the migration
-  issue; tests first (ER-004).
+- **F7, F8 (the gone group).** Cost: the same, and one more rule:
+  `action_state` is set only for a gone job that has a post (F7).
+  Constraint: CHECKs written in the migration issue; tests first (ER-004).
 - **DKNF of `job` and `role`.** Cost: the constraints are written by hand
   in CHECKs, and each one is a line to keep in step with the catalogs
   (section 5). Constraint: the CHECKs, and the parity test between the Go
@@ -573,11 +587,13 @@ code gives the reason code of the spec.
 - `summary` length: 0001 counts characters (see 5.3).
 - References from the child tables to `job` (needs the connection setting
   of decision G).
-- Proposed in the migration issue, not in 0001: the gone group (all null or
-  all set), `action_attempts` between 0 and 5, `missed_runs` at least 0,
-  the five small catalogs of decision C, `source_url` and `apply_link` as
-  ASCII with their exact bounds (5.3), the shape of `reason` (decision E),
-  and one row in `setup`.
+- Approved for the migration issue, not in 0001: `action_state` set if and
+  only if `gone_at` and `thread_id` are set (F7), `action_attempts`
+  between 0 and 5, `action_steps` between 0 and 3, `missed_runs` at least
+  0, a salary figure above zero (AS-14), the CHECK between `work_model` and
+  the location (AS-11), the small catalogs of decision C, `source_url` and
+  `apply_link` as ASCII with their exact bounds (5.3), the shape of
+  `reason` (decision E), and one row in `setup`.
 
 ### 5.2 Enforced only by the code
 
@@ -603,8 +619,8 @@ code gives the reason code of the spec.
 - A rule that 0001 does not enforce and 003 R-004 states: `work_model`
   `remote` means the location is a scope, and `onsite` or `hybrid` means it
   is a country. The CHECK of 0001 accepts a remote job with a country. This
-  is a gap of the database, listed as AS-11 and proposed as a CHECK for the
-  migration issue.
+  is a gap of the database, listed as AS-11; the maintainer approved a CHECK
+  for the migration issue.
 - That a `role` row names a role of the recorded guild, and that
   `/vacant roles setup` runs only after a setup (004 R-008, R-037).
 - The time: the clock is a port, and no SQL reads it (ADR-006).
@@ -637,12 +653,15 @@ code to the adapter on every connection and is not proposed.
 ## 6. Decisions
 
 Each decision lists its options with their cost and a recommendation.
-Every recommendation is **for the maintainer**: none is a decision until a
-maintainer approves it, and the migration issue (the next one) does not
-start before that. A change that needs a spec change is a proposal; no
+The maintainer approved every recommendation on 2026-12-16, so the
+migration issue (the next one) can start. The text of each decision is kept
+as it was written, with its options and costs. A change that needs a spec
+change is still a proposal until a signed commit of the maintainer; no
 spec is edited here.
 
-### 6.1 Decision A: the two lists
+### 6.1 Decision A: the two lists (approved)
+
+Approved: A2, with R2.
 
 Today `stack_languages` and `remote_countries` hold comma separated text,
 so they break 1NF. A query for "jobs in Go" is a text search, a country or
@@ -705,7 +724,9 @@ expects the repository to refuse a scope of countries with no row and a
 are not yet inserted. R3 loses the only line of defense for a rule of 003
 R-004.
 
-### 6.2 Decision B: derived columns
+### 6.2 Decision B: derived columns (approved)
+
+Approved: B1.
 
 Three columns are derived: `salary_kind` from the figures (F4),
 `remote_scope` from the other location columns (F5, only before A) and
@@ -742,7 +763,11 @@ the action columns exist only for a job that has a post: it is the
 maintainer's call, and it is the only part of B that I would move if the
 group grows (for example with the finished step of AS-1).
 
-### 6.3 Decision C: the closed catalogs
+### 6.3 Decision C: the closed catalogs (approved)
+
+Approved: C1 for contract type, work model, level, area, region and the
+pair `kind` and `value` of `role`; C3 for country, currency and
+programming language.
 
 Catalogs: contract type, work model, area, level (all in
 `specs/003-job-model/contracts/catalogs.yaml`), the region catalog (the
@@ -800,7 +825,9 @@ its own today. The condition that would change this: a catalog gets an
 attribute (for example a label or the priority rank of a language) or an
 area is added more than about twice a year; then C2 for that catalog.
 
-### 6.4 Decision D: the fingerprint and its normalization
+### 6.4 Decision D: the fingerprint and its normalization (approved)
+
+Approved: D1.
 
 The fingerprint is the sha256 of the normalized company, the normalized
 title and the canonical URL (003 R-009; `NewFingerprint`). The
@@ -844,7 +871,10 @@ duplicate. This needs a new rule for the migrator (a step in Go), a change
 for a later issue and a decision in ADR-006; this document does not make
 it. D3 is not needed while `ON UPDATE CASCADE` is available.
 
-### 6.5 Decision E: the reason of a rejection and its retention
+### 6.5 Decision E: the reason of a rejection and its retention (approved)
+
+Approved: E2 for the reason and R2 for the retention. The change of 005
+R-010 that R2 needs waits for a signed commit of the maintainer.
 
 The column `reason` is free text with only `reason <> ''` (0001), while 003
 R-001 to R-004 and 005 R-010 call it a reason code, and #202 asks for typed
@@ -899,7 +929,9 @@ sentence that says a rejection already stored for the same source, link and
 reason is updated and not repeated. R3 needs the same approval plus a
 retention period that no spec gives.
 
-### 6.6 Decision F: a source table or a company table
+### 6.6 Decision F: a source table or a company table (approved)
+
+Approved: neither table.
 
 - **`source`.** What a source has of its own is declared in code, through
   the `JobSource` port: the interval (005 R-035), the way and the action of
@@ -919,7 +951,9 @@ retention period that no spec gives.
 **Recommendation: neither table now**; both would be a table with no
 attribute of its own.
 
-### 6.7 Decision G: foreign keys in SQLite
+### 6.7 Decision G: foreign keys in SQLite (approved)
+
+Approved: the setting in the data source name.
 
 SQLite does not enforce a foreign key unless `PRAGMA foreign_keys` is on,
 and the setting is per connection. Executing it once after opening is not
@@ -931,9 +965,11 @@ migrator runs each migration in a transaction (ADR-006).
 **How the adapter turns them on.** The driver `modernc.org/sqlite` v1.64.0
 runs the setting on every new connection when the data source name carries
 it. `internal/adapters/storage/storage.go` has `Open(ctx, dsn)`; the
-adapter adds `_pragma=foreign_keys(1)` (or the shorthand `_foreign_keys=on`
-that the driver also reads) to the name before `sql.Open`, so that every
-connection of the pool has it, including the one that replaces a lost one.
+adapter adds `_pragma=foreign_keys(1)` to the name before `sql.Open`, so
+that every connection of the pool has it, including the one that replaces
+a lost one. This is the form of the example in the driver's own
+documentation (`driver.go`, v1.64.0); the maintainer chose it, and the
+document names no shorthand key.
 Pool size is already 1 (`SetMaxOpenConns(1)`). The migration issue adds
 these tests:
 
@@ -957,7 +993,7 @@ request. This is the text for a maintainer to add to
 
 ```text
 A pull request that adds or changes a migration under
-internal/adapters/storage/migrations/ also updates docs/data-model.md in
+internal/adapters/storage/migrations/ also updates docs/DATA-MODEL.md in
 the same pull request: the attributes, the keys, the functional
 dependencies with their rules, the normal forms and the list of rules that
 the database enforces, for every table that the migration touches. A
@@ -971,18 +1007,19 @@ of this issue.
 
 ## 8. Assumptions and gaps
 
-Each one is a dependency or a column that no spec states. A maintainer
-confirms it, or asks for a spec change before the migration issue.
+Each one is a dependency or a column that no spec states. The maintainer
+answered AS-1, AS-2, AS-10, AS-11 and AS-14 on 2026-12-16; each answer is
+written in its row. The others are still assumptions: a maintainer
+confirms them, or asks for a spec change before the migration issue.
 
 | Id    | What is assumed or missing                                     |
 | ----- | -------------------------------------------------------------- |
 | AS-1  | 004 R-040 says a finished step is not repeated, but no column  |
-|       | records the step. The migration needs one (for example the     |
-|       | number of finished steps, 0 to 3). A spec change may be needed |
-|       | to name it.                                                    |
-| AS-2  | `action_attempts` counts failed attempts. 004 R-040 says "the  |
-|       | number of attempts" and "failed 5 times in all (the first try  |
-|       | included)"; the two readings differ for an attempt that works. |
+|       | records the step. ANSWERED: a column holds the number of       |
+|       | finished steps, 0 to 3 (`action_steps`).                       |
+| AS-2  | 004 R-040 says "the number of attempts" and "failed 5 times in |
+|       | all (the first try included)". ANSWERED: `action_attempts`     |
+|       | counts failed attempts.                                        |
 | AS-3  | `{company, title, source_url}` is a candidate key in every     |
 |       | legal state, because the fingerprint is computed from them.    |
 | AS-4  | The stack languages and the countries of a remote scope are    |
@@ -1002,14 +1039,15 @@ confirms it, or asks for a spec change before the migration issue.
 |       | (not stated).                                                  |
 | AS-10 | "Newest first" in 006 R-014 means `published_at`, the date of  |
 |       | 003 R-001 from the source, and not the time the bot first saw  |
-|       | the job. If it means the second, a `created_at` is needed.     |
+|       | the job. ANSWERED: it uses `published_at`; no `created_at`.    |
 | AS-11 | `work_model` `remote` means the location is a scope, and       |
 |       | `onsite` or `hybrid` means a country (003 R-004). 0001 has no  |
-|       | CHECK between them.                                            |
-| AS-12 | A job that is gone while `pending` has no post, so no action;  |
-|       | its `action_state` is null or `done`. 005 R-039 says "no       |
-|       | action on any post" and does not name the state.               |
+|       | CHECK between them. ANSWERED: the migration adds a CHECK.      |
+| AS-12 | A job that is gone while `pending` has no post, so no action.  |
+|       | Its `action_state` is null: it is set if and only if `gone_at` |
+|       | and `thread_id` are set (F7). 005 R-039 says "no action on any |
+|       | post" and does not name the state; this follows from F7.       |
 | AS-13 | `missed_runs` stays as it is when a job becomes gone (not      |
 |       | stated).                                                       |
-| AS-14 | A salary figure is a positive integer (003 R-003 says integer  |
-|       | minor units and does not forbid zero or a negative).           |
+| AS-14 | 003 R-003 says integer minor units and does not forbid zero or |
+|       | a negative. ANSWERED: a salary figure is a positive integer.   |
