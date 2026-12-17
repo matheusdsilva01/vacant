@@ -53,7 +53,6 @@ type Response struct {
 type validators struct {
 	etag         string
 	lastModified string
-	body         []byte
 }
 
 type Client struct {
@@ -159,10 +158,7 @@ func (c *Client) read(target string, resp *http.Response) (Response, error) {
 		return Response{}, fmt.Errorf("read %s: %w", target, readErr)
 	}
 	if resp.StatusCode == http.StatusOK {
-		c.remember(target, resp.Header, body)
-	}
-	if resp.StatusCode == http.StatusNotModified {
-		body = c.known(target).body
+		c.remember(target, resp.Header)
 	}
 	return Response{
 		StatusCode:  resp.StatusCode,
@@ -211,11 +207,11 @@ func (c *Client) known(target string) validators {
 	return c.validators[target]
 }
 
-func (c *Client) remember(target string, header http.Header, body []byte) {
-	known := validators{etag: header.Get("ETag"), lastModified: header.Get("Last-Modified"), body: body}
+func (c *Client) remember(target string, header http.Header) {
+	known := validators{etag: header.Get("ETag"), lastModified: header.Get("Last-Modified")}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if known.etag == "" && known.lastModified == "" {
+	if known == (validators{}) {
 		delete(c.validators, target)
 		return
 	}

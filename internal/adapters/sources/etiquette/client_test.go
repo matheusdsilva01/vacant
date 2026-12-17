@@ -379,7 +379,7 @@ func gzipped(t *testing.T, text string) []byte {
 	return buf.Bytes()
 }
 
-func TestClientReusesTheCachedBodyOn304(t *testing.T) {
+func TestClientReturnsNoBodyOn304(t *testing.T) {
 	const lastModified = "Tue, 15 Dec 2026 10:00:00 GMT"
 	host := startPageHost(t, func(w http.ResponseWriter, _ *http.Request, call int) {
 		if call == 1 {
@@ -405,8 +405,8 @@ func TestClientReusesTheCachedBodyOn304(t *testing.T) {
 	if second.StatusCode != http.StatusNotModified {
 		t.Errorf("StatusCode = %d, want 304", second.StatusCode)
 	}
-	if string(second.Body) != "first page" {
-		t.Errorf("Body = %q, want the cached first page", second.Body)
+	if second.Body != nil {
+		t.Errorf("Body = %q, want none on a 304", second.Body)
 	}
 	requests := host.recorded()
 	if requests[0].ifNoneMatch != "" || requests[0].ifModifiedSince != "" {
@@ -441,8 +441,8 @@ func TestClientReplacesTheValidatorsOnANewPage(t *testing.T) {
 	if string(first.Body) != "first page" || string(second.Body) != "second page" {
 		t.Errorf("bodies = %q, %q, want the first then the second page", first.Body, second.Body)
 	}
-	if !third.NotModified || string(third.Body) != "second page" {
-		t.Errorf("third response = %+v, want NotModified with the second page", third)
+	if !third.NotModified || third.Body != nil {
+		t.Errorf("third response = %+v, want NotModified with no body", third)
 	}
 	if got := host.recorded()[2].ifNoneMatch; got != `"v2"` {
 		t.Errorf("If-None-Match = %q, want %q", got, `"v2"`)
