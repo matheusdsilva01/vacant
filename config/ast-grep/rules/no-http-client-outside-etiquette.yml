@@ -1,0 +1,24 @@
+id: no-http-client-outside-etiquette
+language: go
+severity: error
+message: 'Build and use an http.Client only in internal/adapters/sources/etiquette (R-011). Use etiquette.NewClient.'
+files:
+  - cmd/**/*.go
+  - internal/**/*.go
+ignores:
+  - '**/*_test.go'
+  - internal/adapters/sources/etiquette/**
+rule:
+  any:
+    - kind: composite_literal
+      has:
+        field: type
+        regex: '^http\.Client$'
+    - kind: call_expression
+      regex: '^new\(\s*http\.Client\s*\)$'
+    - kind: var_spec
+      has:
+        field: type
+        regex: '^http\.Client$'
+    - kind: selector_expression
+      regex: '^http\.(Get|Head|Post|PostForm|DefaultClient)$'

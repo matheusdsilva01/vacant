@@ -33,6 +33,11 @@ To propose a rule, see "New AST rules" in `CONTRIBUTING.md`.
   units.
 - `no-global-rand-in-layers`: No random numbers in the domain or app layers
   (R-019). Take randomness from an injected port.
+- `no-http-client-outside-etiquette`: Build or declare an http.Client, or
+  call http.Get, http.Head, http.Post, http.PostForm or http.DefaultClient,
+  only in internal/adapters/sources/etiquette, so every source goes through
+  the one client with robots.txt, rate limit and limits (R-011). Use
+  etiquette.NewClient.
 - `no-ignored-error`: Do not discard an error with the blank identifier
   (AGENTS.md design rules). Check it, wrap it with %w or return it.
 - `no-ignored-result-in-test`: A test must check the result it gets. Do not
