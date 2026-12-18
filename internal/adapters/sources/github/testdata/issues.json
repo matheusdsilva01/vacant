@@ -1,0 +1,30 @@
+[
+  {
+    "number": 101,
+    "html_url": "https://jobs.example/issues/101",
+    "title": "[Remote] Backend Developer at Example Co",
+    "body": "### Location\n\nBrazil\n\n### Salary\n\n5000 BRL per month",
+    "created_at": "2026-11-07T10:30:00Z",
+    "labels": [{"name": "Junior"}, {"name": "PJ"}],
+    "user": {"login": "someone"},
+    "assignees": [],
+    "comments": 3
+  },
+  {
+    "number": 102,
+    "html_url": "https://jobs.example/pull/102",
+    "title": "Fix the issue template",
+    "body": "not a job",
+    "created_at": "2026-11-08T08:00:00Z",
+    "labels": [],
+    "pull_request": {"url": "https://jobs.example/api/pulls/102"}
+  },
+  {
+    "number": 103,
+    "html_url": "https://jobs.example/issues/103",
+    "title": "DevOps Engineer at Other Co",
+    "body": null,
+    "created_at": "2026-11-18T12:00:00Z",
+    "labels": [{"name": "Pleno"}]
+  }
+]
