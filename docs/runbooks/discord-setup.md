@@ -1,7 +1,7 @@
 # Discord setup
 
-Runbook to create the Discord application, the bot, the forum channel and the
-maintainer role that Vacant needs, to configure it and to start it on a test
+Runbook to create the Discord application, the bot, the forum channel that
+Vacant needs, to configure it and to start it on a test
 server (R-016 in `specs/002-foundations/spec.md`; R-008, R-015 and R-040 in
 `specs/004-publish-jobs/spec.md`). It does not cover hosting (ADR-017) or
 the notification roles, which update this runbook in their own issue.
@@ -105,19 +105,17 @@ grant them again only in the permission list of the forum channel (step 4).
 The limits that shape the forum (20 tags per forum, 5 per post) are recorded
 in ADR-005, with their sources.
 
-## 5. Create the maintainer role
+## 5. Who can run the commands
 
-Administrative commands (`/vacant ...`) are limited to the maintainer role
-configured for the guild (R-015).
+Administrative commands (`/vacant ...`) are limited to the members who have
+the Administrator permission in the server. The owner counts as an
+administrator (R-015).
 
-1. In Server Settings, Roles, create a role named `Vacant Maintainer`.
-2. Give it no permission. The role is only a marker that the command checks.
-3. Assign it to the people who may run `/vacant setup`.
-4. A member without the role gets a refusal, and nothing changes.
-
-The bot learns which role is the maintainer role from
-`DISCORD_MAINTAINER_ROLE_ID` (section 6). Do not write a role id in the
-repository.
+1. Create no role and set no id: the bot needs no configuration for this.
+2. Discord offers `/vacant` only to administrators by default.
+3. The bot checks the permission on every interaction. A member without the
+   Administrator permission gets a refusal, and nothing changes, even when
+   the settings of the server let that member see the command.
 
 ## 6. Configure and start the bot
 
@@ -135,10 +133,6 @@ shell or in the secret store of the host. The values below are placeholders.
   Source: the id of the forum channel of step 4. Turn on Developer Mode
   (User Settings, Advanced), then right-click the channel and choose Copy
   Channel ID.
-- `DISCORD_MAINTAINER_ROLE_ID`. Required. Not a secret. A positive integer.
-  Source: the id of the `Vacant Maintainer` role of step 5. With Developer
-  Mode on, right-click the role in Server Settings, Roles, and choose Copy
-  Role ID (not verified: the menu name is not in the documentation read).
 - `DISCORD_APPLICATION_ID`. Required. Not a secret. A positive integer.
   Source: the Application ID on the General Information page of the
   application in the Developer Portal.
@@ -160,12 +154,10 @@ line has `"msg":"invalid config"` and an `error` field, plus a `time` and a
 
 - A key that is missing or empty:
   `config: variable DISCORD_TOKEN is required but missing`. The same line
-  exists for `DISCORD_FORUM_CHANNEL_ID`, `DISCORD_MAINTAINER_ROLE_ID` and
-  `DISCORD_APPLICATION_ID`.
+  exists for `DISCORD_FORUM_CHANNEL_ID` and `DISCORD_APPLICATION_ID`.
 - An id that is not a positive integer, for example `abc` or `0`:
   `config: variable DISCORD_FORUM_CHANNEL_ID must be a Discord id, a positive
-  integer`. The same line exists for `DISCORD_MAINTAINER_ROLE_ID` and
-  `DISCORD_APPLICATION_ID`.
+  integer`. The same line exists for `DISCORD_APPLICATION_ID`.
 - A locale that is neither `pt-BR` nor `en`:
   `config: variable MESSAGE_LOCALE must be pt-BR or en`.
 
@@ -184,13 +176,12 @@ On a clean machine:
    cd vacant
    ```
 
-4. Set the forum channel, maintainer role and application IDs in your shell.
+4. Set the forum channel and application IDs in your shell.
    `make run` prompts for the token without echo when it is not set, and
    keeps it out of the shell history:
 
    ```bash
    export DISCORD_FORUM_CHANNEL_ID=<forum-channel-id>
-   export DISCORD_MAINTAINER_ROLE_ID=<maintainer-role-id>
    export DISCORD_APPLICATION_ID=<application-id>
    export MESSAGE_LOCALE=en
    ```
@@ -218,17 +209,19 @@ as in section 6.
   repository.
 - [ ] With one key removed, the bot exits with status 1 and prints the
   `invalid config` line of section 6 that names the key.
-- [ ] After the bot starts, a member with the maintainer role runs
+- [ ] After the bot starts, an administrator runs
   `/vacant setup` on an empty forum and the reply is `Forum ready: 20 tags
   created, 20 in place.`; a second run replies `Forum ready: 0 tags created,
   20 in place.`, so the forum has exactly 20 tags.
+- [ ] After `/vacant setup`, each of the 20 tags shows its emoji in the forum
+  tag list. A tag that already had an emoji keeps it (R-008).
 - [ ] With the forum already holding tags named `CLT` and `PJ`,
   `/vacant setup` replies `The forum would pass 20 tags. Nothing was changed.
   Remove these tags by hand and run the command again: CLT, PJ.` and
   changes nothing (R-008). After a maintainer deletes both tags, setup
   succeeds and the forum has 20 tags.
-- [ ] A member without the maintainer role runs `/vacant setup` and the reply
-  is `Only the maintainer role can use this command.`; nothing changes.
+- [ ] A member without the Administrator permission runs `/vacant setup` and
+  the reply is `Only administrators can use this command.`; nothing changes.
 - [ ] With a permission of step 3 removed from the forum, `/vacant setup`
   replies `The bot is missing these permissions in the forum: <names>.
   Nothing was changed.` The current build checks the first five

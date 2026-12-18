@@ -19,6 +19,7 @@ type serveFunc func(
 	ctx context.Context,
 	cfg config.Config,
 	messages app.Messages,
+	emoji app.TagEmoji,
 	log *slog.Logger,
 	opts ...discord.BotOption,
 ) error
@@ -56,14 +57,14 @@ func run(
 	}
 
 	log := newLogger(stdout, slog.LevelInfo, cfg)
-	messages, err := locale.Load(cfg.MessageLocale)
+	messages, emoji, err := locale.LoadTexts(cfg.MessageLocale)
 	if err != nil {
-		log.ErrorContext(ctx, "cannot load the message bundle", "error", err)
+		log.ErrorContext(ctx, "cannot load the message bundle and the tag emoji table", "error", err)
 		return 1
 	}
 
 	log.InfoContext(ctx, "bot starting")
-	if err := serve(ctx, cfg, messages, log); err != nil {
+	if err := serve(ctx, cfg, messages, emoji, log); err != nil {
 		log.ErrorContext(ctx, "bot failed", "error", err)
 		return 1
 	}

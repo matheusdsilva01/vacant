@@ -37,9 +37,16 @@ type Publisher interface {
 	Publish(ctx context.Context, post Post) (string, error)
 }
 
+type ForumTag struct {
+	Name     string
+	Emoji    string
+	HasEmoji bool
+}
+
 type TagForum interface {
-	Tags(ctx context.Context) ([]string, error)
-	AddTags(ctx context.Context, names []string) error
+	Tags(ctx context.Context) ([]ForumTag, error)
+	AddTags(ctx context.Context, tags []ForumTag) error
+	SetEmoji(ctx context.Context, tags []ForumTag) error
 }
 
 type ForumInspector interface {

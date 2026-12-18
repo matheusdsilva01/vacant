@@ -11,6 +11,7 @@ post.field.apply_link: Apply link
 post.field.summary: Summary
 post.warning.language: "Warning: the job also names languages outside the community policy: {languages}"
 post.title.worldwide: Worldwide
+post.salary.none: Not informed
 post.tag.area.backend: Backend
 post.tag.area.frontend: Frontend
 post.tag.area.fullstack: Fullstack
@@ -32,7 +33,7 @@ post.tag.contract.employee: Employee
 post.tag.contract.contractor: Contractor
 post.tag.contract.internship: Internship
 command.root.description: Administer Vacant
-command.refused: Only the maintainer role can use this command.
+command.refused: Only administrators can use this command.
 command.unknown: This command does not exist.
 command.failed: The command failed. Try again later.
 command.setup.description: Create the forum tags and check the bot permissions
@@ -42,4 +43,16 @@ command.setup.missing: "The bot is missing these permissions in the forum: {perm
 command.setup.too_many: "The forum would pass 20 tags. Nothing was changed. Remove these tags by hand and run the command again: {extra}."
 command.setup.not_forum: The configured channel is not a forum. Nothing was changed.
 command.preview.description: Preview a sample post without publishing it
+command.name.vacant: vacant
+command.description.vacant: Administer Vacant
+command.name.vacant.setup: setup
+command.description.vacant.setup: Create the forum tags and check the bot permissions
+command.name.vacant.setup.forum: forum
+command.description.vacant.setup.forum: The forum channel where the jobs are posted
+command.name.vacant.setup.locale: locale
+command.description.vacant.setup.locale: The language of the bot
+command.choice.vacant.setup.locale.en: English
+command.choice.vacant.setup.locale.pt-BR: Brazilian Portuguese
+command.name.vacant.preview: preview
+command.description.vacant.preview: Preview a sample post without publishing it
 command.preview.done: "Preview of a sample job. Nothing was stored or published.\n\n**{title}**\nTags: {tags}\n\n{body}"

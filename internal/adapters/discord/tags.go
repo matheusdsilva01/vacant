@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
@@ -28,29 +29,65 @@ func NewForumTags(forumID snowflake.ID, channels rest.Channels) (*ForumTags, err
 	return &ForumTags{forumID: forumID, channels: channels}, nil
 }
 
-func (f *ForumTags) Tags(ctx context.Context) ([]string, error) {
+func (f *ForumTags) Tags(ctx context.Context) ([]app.ForumTag, error) {
 	current, err := f.current(ctx)
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, len(current))
+	tags := make([]app.ForumTag, len(current))
 	for i, tag := range current {
-		names[i] = tag.Name
+		tags[i] = app.ForumTag{Name: tag.Name, HasEmoji: tag.EmojiID != nil || tag.EmojiName != nil}
+		if tag.EmojiName != nil {
+			tags[i].Emoji = *tag.EmojiName
+		}
 	}
-	return names, nil
+	return tags, nil
 }
 
-func (f *ForumTags) AddTags(ctx context.Context, names []string) error {
+func (f *ForumTags) AddTags(ctx context.Context, tags []app.ForumTag) error {
 	current, err := f.current(ctx)
 	if err != nil {
 		return err
 	}
 	// why: Discord replaces the whole tag list, so the existing tags must be sent back with their ids
-	updated := make([]discord.ChannelTag, 0, len(current)+len(names))
+	updated := make([]discord.ChannelTag, 0, len(current)+len(tags))
 	updated = append(updated, current...)
-	for _, name := range names {
-		updated = append(updated, discord.ChannelTag{Name: name})
+	for _, tag := range tags {
+		added := discord.ChannelTag{Name: tag.Name}
+		if tag.Emoji != "" {
+			added.EmojiName = &tag.Emoji
+		}
+		updated = append(updated, added)
 	}
+	return f.replace(ctx, updated)
+}
+
+func (f *ForumTags) SetEmoji(ctx context.Context, tags []app.ForumTag) error {
+	current, err := f.current(ctx)
+	if err != nil {
+		return err
+	}
+	updated := slices.Clone(current)
+	changed := false
+	for i := range updated {
+		if updated[i].EmojiID != nil || updated[i].EmojiName != nil {
+			continue
+		}
+		for _, tag := range tags {
+			if tag.Name == updated[i].Name && tag.Emoji != "" {
+				updated[i].EmojiName = &tag.Emoji
+				changed = true
+				break
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return f.replace(ctx, updated)
+}
+
+func (f *ForumTags) replace(ctx context.Context, updated []discord.ChannelTag) error {
 	update := discord.GuildForumChannelUpdate{AvailableTags: &updated}
 	after, err := f.channels.UpdateChannel(f.forumID, update, rest.WithCtx(ctx))
 	if err != nil {

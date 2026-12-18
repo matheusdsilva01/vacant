@@ -11,6 +11,7 @@ post.field.apply_link: Link para se candidatar
 post.field.summary: Resumo
 post.warning.language: "Atenção: a vaga também cita linguagens fora da política da comunidade: {languages}"
 post.title.worldwide: Mundo
+post.salary.none: Não informado
 post.tag.area.backend: Backend
 post.tag.area.frontend: Frontend
 post.tag.area.fullstack: Fullstack
@@ -32,7 +33,7 @@ post.tag.contract.employee: Empregado
 post.tag.contract.contractor: Contratado
 post.tag.contract.internship: Estágio
 command.root.description: Administrar o Vacant
-command.refused: Só quem tem o cargo de mantenedor pode usar este comando.
+command.refused: Só administradores podem usar este comando.
 command.unknown: Este comando não existe.
 command.failed: O comando falhou. Tente de novo mais tarde.
 command.setup.description: Criar as tags do fórum e conferir as permissões do bot
@@ -42,4 +43,16 @@ command.setup.missing: "O bot não tem estas permissões no fórum: {permissions
 command.setup.too_many: "O fórum passaria de 20 tags. Nada foi alterado. Remova estas tags à mão e rode o comando de novo: {extra}."
 command.setup.not_forum: O canal configurado não é um fórum. Nada foi alterado.
 command.preview.description: Ver uma vaga de exemplo sem publicar
+command.name.vacant: vacant
+command.description.vacant: Administrar o Vacant
+command.name.vacant.setup: configurar
+command.description.vacant.setup: Criar as tags do fórum e conferir as permissões do bot
+command.name.vacant.setup.forum: forum
+command.description.vacant.setup.forum: O canal de fórum onde as vagas são publicadas
+command.name.vacant.setup.locale: idioma
+command.description.vacant.setup.locale: O idioma do bot
+command.choice.vacant.setup.locale.en: Inglês
+command.choice.vacant.setup.locale.pt-BR: Português (Brasil)
+command.name.vacant.preview: previa
+command.description.vacant.preview: Ver uma vaga de exemplo sem publicar
 command.preview.done: "Prévia de uma vaga de exemplo. Nada foi guardado nem publicado.\n\n**{title}**\nTags: {tags}\n\n{body}"

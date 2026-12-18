@@ -98,11 +98,10 @@ func (s startedHandler) Handle(ctx context.Context, record slog.Record) error {
 
 func botConfig() config.Config {
 	return config.Config{
-		DiscordToken:     config.NewSecret(canary),
-		ForumChannelID:   1000,
-		MaintainerRoleID: uint64(maintainerRole),
-		ApplicationID:    uint64(applicationID),
-		MessageLocale:    "en",
+		DiscordToken:   config.NewSecret(canary),
+		ForumChannelID: 1000,
+		ApplicationID:  uint64(applicationID),
+		MessageLocale:  "en",
 	}
 }
 
@@ -127,7 +126,7 @@ func newBotHarness(t *testing.T, openErr error) *botHarness {
 		h.handler = handler
 		return h.gateway
 	}
-	bot, err := discord.NewBot(botConfig(), messages, slog.New(slog.NewTextHandler(h.logs, nil)),
+	bot, err := discord.NewBot(botConfig(), messages, testkit.TagEmoji(t), slog.New(slog.NewTextHandler(h.logs, nil)),
 		discord.WithRESTURL(srv.URL), discord.WithGateway(create))
 	if err != nil {
 		t.Fatalf("NewBot: %v", err)
@@ -272,7 +271,7 @@ func TestNewBotNamesAMissingMessage(t *testing.T) {
 	}
 	delete(messages, "post.tag.area.qa")
 
-	bot, err := discord.NewBot(botConfig(), messages, slog.New(slog.DiscardHandler))
+	bot, err := discord.NewBot(botConfig(), messages, testkit.TagEmoji(t), slog.New(slog.DiscardHandler))
 
 	if !errors.Is(err, app.ErrMissingMessage) {
 		t.Fatalf("NewBot = %v, %v; want ErrMissingMessage", bot, err)
@@ -294,7 +293,7 @@ func serveFor(ctx context.Context, t *testing.T, h *botHarness) error {
 		t.Fatalf("Load: %v", err)
 	}
 	log := slog.New(startedHandler{Handler: slog.NewTextHandler(io.Discard, nil), started: h.started, once: &sync.Once{}})
-	err = discord.Serve(ctx, botConfig(), messages, log,
+	err = discord.Serve(ctx, botConfig(), messages, testkit.TagEmoji(t), log,
 		discord.WithRESTURL(h.serverURL), discord.WithGateway(func(_ string, handler gateway.EventHandlerFunc, _ ...gateway.ConfigOpt) gateway.Gateway {
 			h.handler = handler
 			return h.gateway
@@ -336,7 +335,7 @@ func TestServeReturnsTheStartFailureAndClosesTheSession(t *testing.T) {
 }
 
 func TestServeRefusesABundleWithAMissingMessage(t *testing.T) {
-	err := discord.Serve(t.Context(), botConfig(), app.Messages{}, slog.New(slog.DiscardHandler))
+	err := discord.Serve(t.Context(), botConfig(), app.Messages{}, testkit.TagEmoji(t), slog.New(slog.DiscardHandler))
 
 	if !errors.Is(err, app.ErrMissingMessage) {
 		t.Fatalf("Serve error = %v, want ErrMissingMessage", err)
@@ -351,7 +350,7 @@ func TestTheRealGatewayAndTheRealRESTClientNeedNoNetworkUntilStart(t *testing.T)
 	cfg := botConfig()
 	cfg.MessageLocale = "pt-BR"
 
-	bot, err := discord.NewBot(cfg, messages, slog.New(slog.DiscardHandler))
+	bot, err := discord.NewBot(cfg, messages, testkit.TagEmoji(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("NewBot: %v", err)
 	}

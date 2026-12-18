@@ -53,6 +53,15 @@ func (n TagNames) Of(job domain.Job) []string {
 	}
 }
 
+func (n TagNames) Tags(emoji TagEmoji) []ForumTag {
+	keys := TagMessageKeys()
+	tags := make([]ForumTag, len(keys))
+	for i, key := range keys {
+		tags[i] = ForumTag{Name: n.messages[key], Emoji: emoji.Of(key)}
+	}
+	return tags
+}
+
 func (n TagNames) All() []string {
 	keys := TagMessageKeys()
 	names := make([]string, len(keys))

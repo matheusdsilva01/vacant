@@ -189,39 +189,80 @@ func (l *FakeRateLimiter) Wait(ctx context.Context, host string) error {
 func (l *FakeRateLimiter) Hosts() []string { return slices.Clone(l.hosts) }
 
 type FakeTagForum struct {
-	tags     []string
-	addCalls int
-	readErr  error
-	addErr   error
+	tags       []app.ForumTag
+	addCalls   int
+	emojiCalls int
+	readErr    error
+	addErr     error
+	emojiErr   error
 }
 
-func NewFakeTagForum(tags ...string) *FakeTagForum {
+func NewFakeTagForum(names ...string) *FakeTagForum {
+	tags := make([]app.ForumTag, len(names))
+	for i, name := range names {
+		tags[i] = app.ForumTag{Name: name}
+	}
+	return NewFakeTagForumWith(tags...)
+}
+
+func NewFakeTagForumWith(tags ...app.ForumTag) *FakeTagForum {
 	return &FakeTagForum{tags: slices.Clone(tags)}
 }
 
-func (f *FakeTagForum) Tags(_ context.Context) ([]string, error) {
+func (f *FakeTagForum) Tags(_ context.Context) ([]app.ForumTag, error) {
 	if f.readErr != nil {
 		return nil, f.readErr
 	}
 	return slices.Clone(f.tags), nil
 }
 
-func (f *FakeTagForum) AddTags(_ context.Context, names []string) error {
+func (f *FakeTagForum) AddTags(_ context.Context, tags []app.ForumTag) error {
 	if f.addErr != nil {
 		return f.addErr
 	}
 	f.addCalls++
-	f.tags = append(f.tags, names...)
+	for _, tag := range tags {
+		tag.HasEmoji = tag.Emoji != ""
+		f.tags = append(f.tags, tag)
+	}
 	return nil
 }
 
-func (f *FakeTagForum) TagNames() []string { return slices.Clone(f.tags) }
+func (f *FakeTagForum) SetEmoji(_ context.Context, tags []app.ForumTag) error {
+	if f.emojiErr != nil {
+		return f.emojiErr
+	}
+	f.emojiCalls++
+	for _, tag := range tags {
+		for i := range f.tags {
+			if f.tags[i].Name == tag.Name && !f.tags[i].HasEmoji {
+				f.tags[i].Emoji = tag.Emoji
+				f.tags[i].HasEmoji = true
+			}
+		}
+	}
+	return nil
+}
+
+func (f *FakeTagForum) ForumTags() []app.ForumTag { return slices.Clone(f.tags) }
+
+func (f *FakeTagForum) TagNames() []string {
+	names := make([]string, len(f.tags))
+	for i, tag := range f.tags {
+		names[i] = tag.Name
+	}
+	return names
+}
 
 func (f *FakeTagForum) AddCalls() int { return f.addCalls }
+
+func (f *FakeTagForum) EmojiCalls() int { return f.emojiCalls }
 
 func (f *FakeTagForum) FailReadWith(err error) { f.readErr = err }
 
 func (f *FakeTagForum) FailAddWith(err error) { f.addErr = err }
+
+func (f *FakeTagForum) FailEmojiWith(err error) { f.emojiErr = err }
 
 type FakeForumInspector struct {
 	missing []string

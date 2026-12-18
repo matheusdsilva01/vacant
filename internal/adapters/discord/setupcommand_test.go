@@ -15,7 +15,7 @@ func syncTagsFor(t *testing.T, forum app.TagForum) *app.SyncTags {
 	if err != nil {
 		t.Fatalf("NewTagNames: %v", err)
 	}
-	return app.NewSyncTags(forum, names)
+	return app.NewSyncTags(forum, names, testkit.TagEmoji(t))
 }
 
 func setupCommandFor(t *testing.T, inspector app.ForumInspector, forum app.TagForum) discord.Command {

@@ -208,3 +208,127 @@ func TestSyncTagsReportsATagThatCannotBeAdded(t *testing.T) {
 		t.Fatalf("error = %v, want the add failure", err)
 	}
 }
+
+func forumTagNamed(forum *testkit.FakeTagForum, name string) app.ForumTag {
+	for _, tag := range forum.ForumTags() {
+		if tag.Name == name {
+			return tag
+		}
+	}
+	return app.ForumTag{}
+}
+
+func TestSyncTagsCreatesEachOfTheTwentyTagsWithItsEmoji(t *testing.T) {
+	forum := testkit.NewFakeTagForum()
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+	if err != nil || len(report.Created) != 20 {
+		t.Fatalf("Run = %+v, %v; want 20 created tags", report, err)
+	}
+
+	tags := forum.ForumTags()
+	if len(tags) != 20 {
+		t.Fatalf("forum has %d tags, want 20", len(tags))
+	}
+	for _, value := range []string{"backend", "remote", "employee"} {
+		want := app.ForumTag{Name: testkit.TagName(value), Emoji: testkit.EmojiOf(t, value), HasEmoji: true}
+		if got := forumTagNamed(forum, want.Name); got != want {
+			t.Fatalf("tag = %+v, want %+v", got, want)
+		}
+	}
+	for _, tag := range tags {
+		if !tag.HasEmoji || tag.Emoji == "" {
+			t.Fatalf("tag %q has no emoji", tag.Name)
+		}
+	}
+}
+
+func TestSyncTagsChangesNothingOnASecondRun(t *testing.T) {
+	forum := testkit.NewFakeTagForum()
+	useCase := syncTagsFor(t, forum)
+	first, err := useCase.Run(t.Context())
+	if err != nil || len(first.Created) != 20 {
+		t.Fatalf("first Run = %+v, %v; want 20 created tags", first, err)
+	}
+	before := forum.ForumTags()
+
+	second, err := useCase.Run(t.Context())
+	if err != nil || len(second.Created) != 0 {
+		t.Fatalf("second Run = %+v, %v; want nothing created", second, err)
+	}
+
+	if !slices.Equal(before, forum.ForumTags()) {
+		t.Fatalf("the second run changed the tags: %v", forum.ForumTags())
+	}
+	if forum.AddCalls() != 1 || forum.EmojiCalls() != 0 {
+		t.Fatalf("calls = %d adds and %d emoji sets, want 1 and 0", forum.AddCalls(), forum.EmojiCalls())
+	}
+}
+
+func TestSyncTagsGivesTheEmojiToAnExistingTagThatHasNone(t *testing.T) {
+	forum := testkit.NewFakeTagForum("T-backend")
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	want := app.ForumTag{Name: "T-backend", Emoji: testkit.EmojiOf(t, "backend"), HasEmoji: true}
+	if got := forumTagNamed(forum, "T-backend"); got != want {
+		t.Fatalf("tag = %+v, want %+v", got, want)
+	}
+	if len(report.Created) != 19 || len(forum.TagNames()) != 20 {
+		t.Fatalf("created %d tags for a forum of %d, want 19 and 20", len(report.Created), len(forum.TagNames()))
+	}
+}
+
+func TestSyncTagsNeverReplacesAnEmojiThatIsAlreadySet(t *testing.T) {
+	forum := testkit.NewFakeTagForumWith(
+		app.ForumTag{Name: "T-backend", Emoji: "\U0001F9EA", HasEmoji: true},
+		app.ForumTag{Name: "T-remote", HasEmoji: true},
+	)
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+	if err != nil || len(report.Created) != 18 {
+		t.Fatalf("Run = %+v, %v; want 18 created tags", report, err)
+	}
+
+	want := app.ForumTag{Name: "T-backend", Emoji: "\U0001F9EA", HasEmoji: true}
+	if got := forumTagNamed(forum, "T-backend"); got != want {
+		t.Fatalf("tag = %+v, want the emoji of the maintainer kept: %+v", got, want)
+	}
+	want = app.ForumTag{Name: "T-remote", HasEmoji: true}
+	if got := forumTagNamed(forum, "T-remote"); got != want {
+		t.Fatalf("tag = %+v, want its custom emoji kept: %+v", got, want)
+	}
+}
+
+func TestSyncTagsSetsNoEmojiWhenItFailsBeforeChangingAnything(t *testing.T) {
+	forum := testkit.NewFakeTagForum("legacy-1", "legacy-2", "T-backend")
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+
+	if !errors.Is(err, app.ErrTooManyTags) || len(report.Created) != 0 {
+		t.Fatalf("Run = %+v, %v; want ErrTooManyTags", report, err)
+	}
+	if forum.EmojiCalls() != 0 || forum.AddCalls() != 0 {
+		t.Fatalf("calls = %d adds and %d emoji sets, want none", forum.AddCalls(), forum.EmojiCalls())
+	}
+	for _, name := range []string{"legacy-1", "legacy-2", "T-backend"} {
+		if got := forumTagNamed(forum, name); got.HasEmoji || got.Emoji != "" {
+			t.Fatalf("%s got emoji %+v", name, got)
+		}
+	}
+}
+
+func TestSyncTagsReportsAnEmojiThatCannotBeSet(t *testing.T) {
+	forum := testkit.NewFakeTagForum("T-backend")
+	boom := errors.New("boom")
+	forum.FailEmojiWith(boom)
+
+	report, err := syncTagsFor(t, forum).Run(t.Context())
+
+	if !errors.Is(err, boom) || len(report.Created) != 0 {
+		t.Fatalf("Run = %+v, %v; want the emoji failure", report, err)
+	}
+}

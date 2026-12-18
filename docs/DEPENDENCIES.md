@@ -78,6 +78,19 @@ same line as the label:
   binary. It is small, it moves with disgo, and it is covered by
   `govulncheck` and the SBOM.
 
+### github.com/disgoorg/omit
+
+- **What it solves:** the optional-field type (v1.0.0, Apache-2.0) that disgo
+  uses for `default_member_permissions`. `internal/adapters/discord` sets it
+  to the Administrator bit when it registers `/vacant` (R-015).
+- **Why not the standard library:** the field of `SlashCommandCreate` is
+  declared as `omit.Omit[*Permissions]`, and only the module builds a value
+  of that type.
+- **Maintenance cost:** the module was already compiled into the bot as an
+  indirect requirement of disgo, so this entry adds no new code to the
+  binary. It is tiny, it moves with disgo, and it is covered by
+  `govulncheck` and the SBOM.
+
 ### modernc.org/sqlite
 
 - **What it solves:** the embedded SQL database of R-013 and R-014
