@@ -50,7 +50,13 @@ type Bot struct {
 	inflight  sync.WaitGroup
 }
 
-func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...BotOption) (*Bot, error) {
+func NewBot(
+	cfg config.Config,
+	messages app.Messages,
+	emoji app.TagEmoji,
+	log *slog.Logger,
+	opts ...BotOption,
+) (*Bot, error) {
 	settings := botSettings{create: gateway.New}
 	for _, opt := range opts {
 		opt(&settings)
@@ -75,7 +81,7 @@ func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...
 	if err != nil {
 		return nil, fmt.Errorf("post renderer: %w", err)
 	}
-	setup := NewSetupCommand(app.NewSetupForum(inspector, app.NewSyncTags(tags, names)))
+	setup := NewSetupCommand(app.NewSetupForum(inspector, app.NewSyncTags(tags, names, emoji)))
 	preview := NewPreviewCommand(app.NewPreviewPost(renderer))
 	commands, err := NewCommands(applicationID, messages, client, client, setup, preview)
 	if err != nil {
@@ -91,8 +97,15 @@ func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...
 	return bot, nil
 }
 
-func Serve(ctx context.Context, cfg config.Config, messages app.Messages, log *slog.Logger, opts ...BotOption) error {
-	bot, err := NewBot(cfg, messages, log, opts...)
+func Serve(
+	ctx context.Context,
+	cfg config.Config,
+	messages app.Messages,
+	emoji app.TagEmoji,
+	log *slog.Logger,
+	opts ...BotOption,
+) error {
+	bot, err := NewBot(cfg, messages, emoji, log, opts...)
 	if err != nil {
 		return err
 	}

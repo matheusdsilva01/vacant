@@ -22,7 +22,7 @@ func tagNamesFor(t *testing.T, messages app.Messages) app.TagNames {
 
 func syncTagsFor(t *testing.T, forum app.TagForum) *app.SyncTags {
 	t.Helper()
-	return app.NewSyncTags(forum, tagNamesFor(t, testkit.TagMessages()))
+	return app.NewSyncTags(forum, tagNamesFor(t, testkit.TagMessages()), testkit.TagEmoji(t))
 }
 
 func TestTagMessageKeysAreTheTwentyDistinctKeysUnderPostTag(t *testing.T) {
@@ -105,7 +105,7 @@ func TestTagNamesKeepTheirOwnCopyOfTheMessages(t *testing.T) {
 func TestRenderedTagsAreAmongTheNamesSyncTagsCreates(t *testing.T) {
 	messages := englishMessages()
 	forum := testkit.NewFakeTagForum()
-	report, err := app.NewSyncTags(forum, tagNamesFor(t, messages)).Run(t.Context())
+	report, err := app.NewSyncTags(forum, tagNamesFor(t, messages), testkit.TagEmoji(t)).Run(t.Context())
 	if err != nil || len(report.Created) != 20 {
 		t.Fatalf("Run = %+v, %v; want 20 tags created", report, err)
 	}

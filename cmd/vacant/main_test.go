@@ -38,12 +38,20 @@ type serveCall struct {
 	calls    int
 	cfg      config.Config
 	messages app.Messages
+	emoji    app.TagEmoji
 	err      error
 }
 
-func (s *serveCall) serve(_ context.Context, cfg config.Config, messages app.Messages, _ *slog.Logger, _ ...discord.BotOption) error {
+func (s *serveCall) serve(
+	_ context.Context,
+	cfg config.Config,
+	messages app.Messages,
+	emoji app.TagEmoji,
+	_ *slog.Logger,
+	_ ...discord.BotOption,
+) error {
 	s.calls++
-	s.cfg, s.messages = cfg, messages
+	s.cfg, s.messages, s.emoji = cfg, messages, emoji
 	return s.err
 }
 
@@ -116,6 +124,9 @@ func TestRunStartsTheDiscordSideWithTheConfigAndTheChosenBundle(t *testing.T) {
 			}
 			if !maps.Equal(fake.messages, want) {
 				t.Errorf("messages are not the %s bundle", bundle)
+			}
+			if got := fake.emoji.Of("post.tag.area.backend"); got != "\U0001F529" {
+				t.Errorf("backend emoji = %q, want the one of the table", got)
 			}
 			got := out.String()
 			for _, msg := range []string{"bot starting", "bot stopped"} {
