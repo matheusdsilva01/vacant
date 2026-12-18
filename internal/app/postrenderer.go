@@ -26,6 +26,7 @@ const (
 	MessageSummary         = "post.field.summary"
 	MessageLanguageWarning = "post.warning.language"
 	MessageTitleWorldwide  = "post.title.worldwide"
+	MessageSalaryNone      = "post.salary.none"
 )
 
 const (
@@ -60,7 +61,7 @@ func PostMessageKeys() []string {
 		MessageCompany, MessageLevel, MessageArea, MessageContract,
 		MessageWorkModel, MessageSalary, MessageCountryLanguage, MessageStack,
 		MessageSourceDate, MessageApplyLink, MessageSummary,
-		MessageLanguageWarning, MessageTitleWorldwide,
+		MessageLanguageWarning, MessageTitleWorldwide, MessageSalaryNone,
 	}
 }
 
@@ -176,7 +177,7 @@ func (r PostRenderer) assemble(job domain.Job, evaluation domain.LanguageEvaluat
 		r.line(MessageArea, string(job.Area())),
 		r.line(MessageContract, string(job.ContractType())),
 		r.line(MessageWorkModel, string(job.WorkModel())),
-		r.line(MessageSalary, formatSalary(job.Salary())),
+		r.line(MessageSalary, r.salaryText(job.Salary())),
 		r.line(MessageCountryLanguage, r.scopeToken(job.Location())+" / "+job.Language().Primary()),
 	}
 	if stack != "" {
@@ -234,6 +235,13 @@ func (r PostRenderer) renderBody(job domain.Job, evaluation domain.LanguageEvalu
 		}
 	}
 	return "", fmt.Errorf("body of %s: %w", job.Fingerprint(), ErrPostTooLong)
+}
+
+func (r PostRenderer) salaryText(salary domain.Salary) string {
+	if salary.Kind() == domain.SalaryNone {
+		return r.messages[MessageSalaryNone]
+	}
+	return formatSalary(salary)
 }
 
 func formatSalary(salary domain.Salary) string {

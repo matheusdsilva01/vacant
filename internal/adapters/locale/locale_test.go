@@ -6,12 +6,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"vacant/internal/adapters/config"
 	"vacant/internal/adapters/discord"
 	"vacant/internal/adapters/locale"
 	"vacant/internal/app"
+	"vacant/internal/domain"
 )
 
 const specDir = "../../../specs/004-publish-jobs/contracts/messages"
@@ -64,6 +68,108 @@ func TestTheEmbeddedBundlesAreCopiesOfTheSpecFiles(t *testing.T) {
 				t.Fatalf("the embedded copy internal/adapters/locale/messages/%[1]s.yaml differs from "+
 					"specs/004-publish-jobs/contracts/messages/%[1]s.yaml: the spec file is the source, "+
 					"so copy the spec file over the embedded copy", name)
+			}
+		})
+	}
+}
+
+func salaryJob(t *testing.T, salary domain.Salary) domain.Job {
+	t.Helper()
+	country, err := domain.NewCountry("BR")
+	if err != nil {
+		t.Fatalf("NewCountry: %v", err)
+	}
+	language, err := domain.NewContentLanguage("en-US")
+	if err != nil {
+		t.Fatalf("NewContentLanguage: %v", err)
+	}
+	job, err := domain.NewJob(domain.JobCandidate{
+		Title:          "Backend Developer",
+		Company:        "Acme",
+		SourceName:     "fake",
+		SourceURL:      "https://jobs.example/1",
+		ContractType:   domain.ContractEmployee,
+		WorkModel:      domain.WorkModelOnsite,
+		Area:           domain.AreaBackend,
+		Level:          domain.LevelSenior,
+		Salary:         salary,
+		Location:       domain.CountryLocation(country),
+		Language:       language,
+		StackLanguages: []domain.ProgrammingLanguage{domain.LanguageGo},
+		PublishedAt:    time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("NewJob: %v", err)
+	}
+	return job
+}
+
+func moneyOf(t *testing.T, amount int64) domain.Money {
+	t.Helper()
+	usd, err := domain.NewCurrency("USD")
+	if err != nil {
+		t.Fatalf("NewCurrency: %v", err)
+	}
+	money, err := domain.NewMoney(amount, usd)
+	if err != nil {
+		t.Fatalf("NewMoney: %v", err)
+	}
+	return money
+}
+
+func TestEveryLocaleRendersTheSalaryLineOfTheThreeKinds(t *testing.T) {
+	fixed, err := domain.NewFixedSalary(moneyOf(t, 5000), domain.PeriodHour)
+	if err != nil {
+		t.Fatalf("NewFixedSalary: %v", err)
+	}
+	ranged, err := domain.NewSalary(moneyOf(t, 900000), moneyOf(t, 1200000), domain.PeriodMonth)
+	if err != nil {
+		t.Fatalf("NewSalary: %v", err)
+	}
+	salaries := map[string]domain.Salary{"fixed": fixed, "range": ranged, "none": {}}
+	for _, name := range config.MessageLocales() {
+		messages, err := locale.Load(name)
+		if err != nil {
+			t.Fatalf("Load %s: %v", name, err)
+		}
+		renderer, err := app.NewPostRenderer(messages)
+		if err != nil {
+			t.Fatalf("NewPostRenderer %s: %v", name, err)
+		}
+		label := messages[app.MessageSalary] + ": "
+		wants := map[string]string{
+			"fixed": label + "USD 50.00 / hour",
+			"range": label + "USD 9000.00 - 12000.00 / month",
+			"none":  label + messages[app.MessageSalaryNone],
+		}
+		for kind, want := range wants {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				post, err := renderer.Render(salaryJob(t, salaries[kind]), domain.LanguageEvaluation{})
+				if err != nil {
+					t.Fatalf("Render: %v", err)
+				}
+				if !slices.Contains(strings.Split(post.Body, "\n"), want) {
+					t.Fatalf("body has no line %q:\n%s", want, post.Body)
+				}
+			})
+		}
+	}
+}
+
+func TestABundleWithoutTheNoSalaryLabelIsRefused(t *testing.T) {
+	for _, name := range config.MessageLocales() {
+		t.Run(name, func(t *testing.T) {
+			messages, err := locale.Load(name)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if strings.TrimSpace(messages[app.MessageSalaryNone]) == "" {
+				t.Fatalf("bundle %s lacks %s", name, app.MessageSalaryNone)
+			}
+			delete(messages, app.MessageSalaryNone)
+			renderer, err := app.NewPostRenderer(messages)
+			if !errors.Is(err, app.ErrMissingMessage) {
+				t.Fatalf("NewPostRenderer = %+v, %v, want ErrMissingMessage", renderer, err)
 			}
 		})
 	}
