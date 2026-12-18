@@ -242,8 +242,11 @@ The repository also holds `docs/` (ADRs, reviews, runbooks), `infra/`,
   has an entry in `docs/DEPENDENCIES.md` (ER-003, R-030).
 - No secrets or personal data anywhere.
 - While the pipeline does not exist yet, run the commands in the
-  issue's Verification section. Afterwards, run the pipeline in
-  `pre-push` mode before pushing.
+  issue's Verification section. Afterwards, the `pre-push` hook runs the
+  pipeline on every push, and a failing step blocks the push. Run
+  `.devsecops/runner.sh pre-push` by hand only to check a change that is
+  not committed yet (for example a protected file left for the maintainer),
+  and say which mode you ran.
 
 ## Sources
 
