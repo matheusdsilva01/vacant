@@ -44,13 +44,14 @@ func postMessages() app.Messages {
 		app.MessageSummary:         "Summary",
 		app.MessageLanguageWarning: "Warning: the job also names languages outside the community policy: {languages}",
 		app.MessageTitleWorldwide:  "Worldwide",
+		app.MessageSalaryNone:      "Not informed",
 	}
 }
 
 func messagesWithLabelsOf(length int) app.Messages {
 	messages := englishMessages()
 	for _, key := range app.PostMessageKeys() {
-		if key != app.MessageLanguageWarning && key != app.MessageTitleWorldwide {
+		if key != app.MessageLanguageWarning && key != app.MessageTitleWorldwide && key != app.MessageSalaryNone {
 			messages[key] = strings.Repeat("x", length)
 		}
 	}
@@ -170,6 +171,20 @@ func goldenJobs() []goldenJob {
 			evaluation: domain.LanguageEvaluation{
 				Reason: domain.ReasonLanguageWarning,
 				Banned: []domain.ProgrammingLanguage{domain.LanguagePHP},
+			},
+		},
+		{
+			name: "post_data_mid_nosalary",
+			mutate: func(t *testing.T, c *domain.JobCandidate) {
+				c.Company, c.Level, c.Area = "Initech", domain.LevelMid, domain.AreaBackend
+				c.ContractType, c.WorkModel = domain.ContractEmployee, domain.WorkModelRemote
+				c.Salary = domain.Salary{}
+				c.Location, c.Language = domain.RemoteLocation(domain.WorldwideScope()), languageOf(t, "en-US")
+				c.StackLanguages = []domain.ProgrammingLanguage{domain.LanguageGo}
+				c.SourceName, c.SourceURL = "github", "https://jobs.example/gh/9"
+				c.ApplyLink = "https://jobs.example/apply/9"
+				c.Summary = "Maintain the billing service."
+				c.PublishedAt = time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
 			},
 		},
 		{
@@ -728,8 +743,8 @@ func TestNewPostRendererRequiresEveryMessage(t *testing.T) {
 
 func TestPostMessageKeysAreDistinctAndPrefixed(t *testing.T) {
 	keys := app.PostMessageKeys()
-	if len(keys) != 13 {
-		t.Fatalf("%d keys, want 13 (11 fields, the warning and the worldwide label)", len(keys))
+	if len(keys) != 14 {
+		t.Fatalf("%d keys, want 14 (11 fields, the warning, the worldwide and the no-salary label)", len(keys))
 	}
 	seen := map[string]bool{}
 	for _, key := range keys {

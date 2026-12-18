@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,98 @@ func TestCollectJobsPublishesAnAcceptedJob(t *testing.T) {
 	want := app.SourceReport{Source: "a", Fetched: 1, Published: 1}
 	if len(report.Sources) != 1 || report.Sources[0] != want {
 		t.Fatalf("report = %+v, want %+v", report.Sources, want)
+	}
+}
+
+func withSalary(candidate app.Candidate, salary domain.Salary) app.Candidate {
+	candidate.Salary = salary
+	return candidate
+}
+
+func publishedOrder(h harness, urls ...string) []string {
+	var order []string
+	for _, published := range h.publisher.Published() {
+		for _, url := range urls {
+			if strings.Contains(published.Post.Body, url) {
+				order = append(order, url)
+			}
+		}
+	}
+	return order
+}
+
+func TestCollectJobsPublishesByKindOfSalaryAndKeepsTheOrderInsideAKind(t *testing.T) {
+	fixed := candidateFor(t, "unused", domain.LanguageGo).Salary
+	usd, err := domain.NewCurrency("USD")
+	if err != nil {
+		t.Fatalf("NewCurrency: %v", err)
+	}
+	low, err := domain.NewMoney(1000, usd)
+	if err != nil {
+		t.Fatalf("NewMoney: %v", err)
+	}
+	high, err := domain.NewMoney(2000, usd)
+	if err != nil {
+		t.Fatalf("NewMoney: %v", err)
+	}
+	ranged, err := domain.NewSalary(low, high, domain.PeriodMonth)
+	if err != nil {
+		t.Fatalf("NewSalary: %v", err)
+	}
+	none := domain.Salary{}
+	jobs := []struct {
+		url    string
+		salary domain.Salary
+	}{
+		{"https://jobs.example/none", none},
+		{"https://jobs.example/range-1", ranged},
+		{"https://jobs.example/fixed-1", fixed},
+		{"https://jobs.example/fixed-2", fixed},
+		{"https://jobs.example/range-2", ranged},
+	}
+	candidates := map[string]app.Candidate{}
+	var raws []app.RawJob
+	var urls []string
+	for _, job := range jobs {
+		candidates[job.url] = withSalary(candidateFor(t, job.url, domain.LanguageGo), job.salary)
+		raws = append(raws, rawAt(job.url))
+		urls = append(urls, job.url)
+	}
+	h := newHarness(t, candidates, testkit.NewFakeSource("a", raws, nil))
+
+	report := run(t, h)
+
+	want := []string{
+		"https://jobs.example/fixed-1", "https://jobs.example/fixed-2",
+		"https://jobs.example/range-1", "https://jobs.example/range-2",
+		"https://jobs.example/none",
+	}
+	if got := publishedOrder(h, urls...); !slices.Equal(got, want) {
+		t.Fatalf("published order = %v, want %v", got, want)
+	}
+	if report.Sources[0].Published != 5 {
+		t.Fatalf("report = %+v, want 5 published", report.Sources[0])
+	}
+}
+
+func TestCollectJobsOrdersTheJobsOfSeveralSourcesTogether(t *testing.T) {
+	first, second := "https://jobs.example/none", "https://jobs.example/fixed"
+	candidates := map[string]app.Candidate{
+		first:  withSalary(candidateFor(t, first, domain.LanguageGo), domain.Salary{}),
+		second: candidateFor(t, second, domain.LanguageGo),
+	}
+	h := newHarness(t, candidates,
+		testkit.NewFakeSource("a", []app.RawJob{rawAt(first)}, nil),
+		testkit.NewFakeSource("b", []app.RawJob{rawAt(second)}, nil),
+	)
+
+	report := run(t, h)
+
+	if got := publishedOrder(h, first, second); !slices.Equal(got, []string{second, first}) {
+		t.Fatalf("published order = %v, want the fixed salary first", got)
+	}
+	if report.Sources[0].Published != 1 || report.Sources[1].Published != 1 {
+		t.Fatalf("report = %+v, want one published per source", report.Sources)
 	}
 }
 
