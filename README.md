@@ -48,7 +48,7 @@ newcomers.
 ## Development setup
 
 These steps require Go 1.27.5 (the version in `go.mod`), Git 2.9 or later,
-and Bash 4 or later. The tool installer also needs `curl`, `awk`, `tar`,
+and Bash. The tool installer also needs `curl`, `awk`, `tar`,
 `unzip`, and either `sha256sum` or `shasum`. It builds `govulncheck` with
 Go and downloads the other pinned tools for Linux or macOS.
 
@@ -74,7 +74,8 @@ Go and downloads the other pinned tools for Linux or macOS.
    `.devsecops/tools.lock` before installing it. `TOOLS_BIN` selects the
    install directory; without it, the tools go into a temporary directory.
 
-3. Run the full pipeline in `pre-push` mode before pushing:
+3. The `pre-push` hook runs the full pipeline on every push. To run the
+   pipeline without pushing, use:
 
    ```sh
    .devsecops/runner.sh pre-push
