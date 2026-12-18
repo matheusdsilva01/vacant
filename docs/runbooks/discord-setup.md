@@ -213,6 +213,8 @@ as in section 6.
   `/vacant setup` on an empty forum and the reply is `Forum ready: 20 tags
   created, 20 in place.`; a second run replies `Forum ready: 0 tags created,
   20 in place.`, so the forum has exactly 20 tags.
+- [ ] After `/vacant setup`, each of the 20 tags shows its emoji in the forum
+  tag list. A tag that already had an emoji keeps it (R-008).
 - [ ] With the forum already holding tags named `CLT` and `PJ`,
   `/vacant setup` replies `The forum would pass 20 tags. Nothing was changed.
   Remove these tags by hand and run the command again: CLT, PJ.` and
