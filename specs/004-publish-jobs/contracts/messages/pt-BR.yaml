@@ -33,7 +33,7 @@ post.tag.contract.employee: Empregado
 post.tag.contract.contractor: Contratado
 post.tag.contract.internship: Estágio
 command.root.description: Administrar o Vacant
-command.refused: Só quem tem o cargo de mantenedor pode usar este comando.
+command.refused: Só administradores podem usar este comando.
 command.unknown: Este comando não existe.
 command.failed: O comando falhou. Tente de novo mais tarde.
 command.setup.description: Criar as tags do fórum e conferir as permissões do bot

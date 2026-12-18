@@ -26,10 +26,9 @@ const token = "super-secret-token-value"
 
 func validEnv(extra map[string]string) map[string]string {
 	env := map[string]string{
-		"DISCORD_TOKEN":              token,
-		"DISCORD_FORUM_CHANNEL_ID":   "1000",
-		"DISCORD_MAINTAINER_ROLE_ID": "900",
-		"DISCORD_APPLICATION_ID":     "500",
+		"DISCORD_TOKEN":            token,
+		"DISCORD_FORUM_CHANNEL_ID": "1000",
+		"DISCORD_APPLICATION_ID":   "500",
 	}
 	maps.Copy(env, extra)
 	return env
@@ -50,7 +49,7 @@ func (s *serveCall) serve(_ context.Context, cfg config.Config, messages app.Mes
 
 func TestRunMissingVariable(t *testing.T) {
 	for _, name := range []string{
-		"DISCORD_TOKEN", "DISCORD_FORUM_CHANNEL_ID", "DISCORD_MAINTAINER_ROLE_ID", "DISCORD_APPLICATION_ID",
+		"DISCORD_TOKEN", "DISCORD_FORUM_CHANNEL_ID", "DISCORD_APPLICATION_ID",
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := validEnv(nil)
@@ -75,10 +74,9 @@ func TestRunMissingVariable(t *testing.T) {
 
 func TestRunInvalidDiscordKeysStopTheStartAndNameTheKey(t *testing.T) {
 	cases := map[string]map[string]string{
-		"DISCORD_FORUM_CHANNEL_ID":   {"DISCORD_FORUM_CHANNEL_ID": "forum"},
-		"DISCORD_MAINTAINER_ROLE_ID": {"DISCORD_MAINTAINER_ROLE_ID": "-4"},
-		"DISCORD_APPLICATION_ID":     {"DISCORD_APPLICATION_ID": "0"},
-		"MESSAGE_LOCALE":             {"MESSAGE_LOCALE": "fr"},
+		"DISCORD_FORUM_CHANNEL_ID": {"DISCORD_FORUM_CHANNEL_ID": "forum"},
+		"DISCORD_APPLICATION_ID":   {"DISCORD_APPLICATION_ID": "0"},
+		"MESSAGE_LOCALE":           {"MESSAGE_LOCALE": "fr"},
 	}
 	for name, extra := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -113,8 +111,8 @@ func TestRunStartsTheDiscordSideWithTheConfigAndTheChosenBundle(t *testing.T) {
 			if code != 0 || fake.calls != 1 {
 				t.Fatalf("code = %d, calls = %d, output %q; want 0 and one start", code, fake.calls, out.String())
 			}
-			if fake.cfg.ForumChannelID != 1000 || fake.cfg.MaintainerRoleID != 900 || fake.cfg.ApplicationID != 500 {
-				t.Errorf("config = %+v, want the three ids", fake.cfg)
+			if fake.cfg.ForumChannelID != 1000 || fake.cfg.ApplicationID != 500 {
+				t.Errorf("config = %+v, want the two ids", fake.cfg)
 			}
 			if !maps.Equal(fake.messages, want) {
 				t.Errorf("messages are not the %s bundle", bundle)

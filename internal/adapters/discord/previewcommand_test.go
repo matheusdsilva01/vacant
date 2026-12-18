@@ -77,7 +77,7 @@ func previewHarness(t *testing.T) *commandHarness {
 	h := &commandHarness{recorder: &discordRecorder{t: t}}
 	srv := testkit.NewServer(t, h.recorder)
 	client := clientFor(srv.URL)
-	built, err := discord.NewCommands(applicationID, maintainerRole, messages, client, client, previewCommand(t))
+	built, err := discord.NewCommands(applicationID, messages, client, client, previewCommand(t))
 	if err != nil {
 		t.Fatalf("NewCommands: %v", err)
 	}
@@ -88,7 +88,7 @@ func previewHarness(t *testing.T) *commandHarness {
 func TestAMaintainerGetsOneEphemeralPreviewAndNothingElseHappens(t *testing.T) {
 	h := previewHarness(t)
 
-	if err := h.commands.Handle(t.Context(), callBy("preview", maintainerRole)); err != nil {
+	if err := h.commands.Handle(t.Context(), callBy("preview", true)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
@@ -106,11 +106,11 @@ func TestAMaintainerGetsOneEphemeralPreviewAndNothingElseHappens(t *testing.T) {
 func TestAMemberWithoutTheRoleIsRefusedTheSamplePreview(t *testing.T) {
 	h := previewHarness(t)
 
-	if err := h.commands.Handle(t.Context(), callBy("preview", otherRole)); err != nil {
+	if err := h.commands.Handle(t.Context(), callBy("preview", false)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
-	if got := h.recorder.replyText(t); got != "Only maintainers can use this command." {
+	if got := h.recorder.replyText(t); got != "Only administrators can use this command." {
 		t.Fatalf("reply = %q, want the refusal from the bundle", got)
 	}
 }

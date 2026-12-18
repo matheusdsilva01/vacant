@@ -6,12 +6,11 @@ import (
 )
 
 const (
-	envDiscordToken     = "DISCORD_TOKEN"
-	envForumChannelID   = "DISCORD_FORUM_CHANNEL_ID"
-	envMaintainerRoleID = "DISCORD_MAINTAINER_ROLE_ID"
-	envApplicationID    = "DISCORD_APPLICATION_ID"
-	envMessageLocale    = "MESSAGE_LOCALE"
-	envRequireSalary    = "REQUIRE_SALARY"
+	envDiscordToken   = "DISCORD_TOKEN"
+	envForumChannelID = "DISCORD_FORUM_CHANNEL_ID"
+	envApplicationID  = "DISCORD_APPLICATION_ID"
+	envMessageLocale  = "MESSAGE_LOCALE"
+	envRequireSalary  = "REQUIRE_SALARY"
 
 	DefaultMessageLocale = "pt-BR"
 )
@@ -19,12 +18,11 @@ const (
 func MessageLocales() []string { return []string{DefaultMessageLocale, "en"} }
 
 type Config struct {
-	DiscordToken     Secret
-	ForumChannelID   uint64
-	MaintainerRoleID uint64
-	ApplicationID    uint64
-	MessageLocale    string
-	RequireSalary    bool
+	DiscordToken   Secret
+	ForumChannelID uint64
+	ApplicationID  uint64
+	MessageLocale  string
+	RequireSalary  bool
 }
 
 type VariableError struct {
@@ -73,10 +71,6 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	maintainerRoleID, err := requiredID(lookup, envMaintainerRoleID)
-	if err != nil {
-		return Config{}, err
-	}
 	applicationID, err := requiredID(lookup, envApplicationID)
 	if err != nil {
 		return Config{}, err
@@ -97,11 +91,10 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}
 
 	return Config{
-		DiscordToken:     NewSecret(token),
-		ForumChannelID:   forumChannelID,
-		MaintainerRoleID: maintainerRoleID,
-		ApplicationID:    applicationID,
-		MessageLocale:    locale,
-		RequireSalary:    requireSalary,
+		DiscordToken:   NewSecret(token),
+		ForumChannelID: forumChannelID,
+		ApplicationID:  applicationID,
+		MessageLocale:  locale,
+		RequireSalary:  requireSalary,
 	}, nil
 }

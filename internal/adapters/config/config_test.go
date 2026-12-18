@@ -22,10 +22,9 @@ func lookupFrom(env map[string]string) func(string) (string, bool) {
 
 func discordEnv(extra map[string]string) map[string]string {
 	env := map[string]string{
-		"DISCORD_TOKEN":              testSecret,
-		"DISCORD_FORUM_CHANNEL_ID":   "1000",
-		"DISCORD_MAINTAINER_ROLE_ID": "900",
-		"DISCORD_APPLICATION_ID":     "500",
+		"DISCORD_TOKEN":            testSecret,
+		"DISCORD_FORUM_CHANNEL_ID": "1000",
+		"DISCORD_APPLICATION_ID":   "500",
 	}
 	maps.Copy(env, extra)
 	return env
@@ -36,8 +35,8 @@ func TestLoadReadsTheDiscordIdsAndTheBundleChoice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.ForumChannelID != 1000 || cfg.MaintainerRoleID != 900 || cfg.ApplicationID != 500 {
-		t.Fatalf("ids = %d, %d, %d; want 1000, 900, 500", cfg.ForumChannelID, cfg.MaintainerRoleID, cfg.ApplicationID)
+	if cfg.ForumChannelID != 1000 || cfg.ApplicationID != 500 {
+		t.Fatalf("ids = %d, %d; want 1000, 500", cfg.ForumChannelID, cfg.ApplicationID)
 	}
 	if cfg.MessageLocale != "pt-BR" {
 		t.Fatalf("MessageLocale = %q, want the default pt-BR", cfg.MessageLocale)
@@ -50,10 +49,9 @@ func TestLoadReadsTheDiscordIdsAndTheBundleChoice(t *testing.T) {
 
 func TestLoadNamesTheDiscordKeyThatIsMissingOrInvalid(t *testing.T) {
 	cases := map[string]map[string]string{
-		"DISCORD_FORUM_CHANNEL_ID":   {"DISCORD_FORUM_CHANNEL_ID": ""},
-		"DISCORD_MAINTAINER_ROLE_ID": {"DISCORD_MAINTAINER_ROLE_ID": "not-a-number"},
-		"DISCORD_APPLICATION_ID":     {"DISCORD_APPLICATION_ID": "0"},
-		"MESSAGE_LOCALE":             {"MESSAGE_LOCALE": "fr"},
+		"DISCORD_FORUM_CHANNEL_ID": {"DISCORD_FORUM_CHANNEL_ID": ""},
+		"DISCORD_APPLICATION_ID":   {"DISCORD_APPLICATION_ID": "0"},
+		"MESSAGE_LOCALE":           {"MESSAGE_LOCALE": "fr"},
 	}
 	for name, extra := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -64,7 +62,7 @@ func TestLoadNamesTheDiscordKeyThatIsMissingOrInvalid(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range []string{"DISCORD_FORUM_CHANNEL_ID", "DISCORD_MAINTAINER_ROLE_ID", "DISCORD_APPLICATION_ID"} {
+	for _, name := range []string{"DISCORD_FORUM_CHANNEL_ID", "DISCORD_APPLICATION_ID"} {
 		t.Run(name+" missing", func(t *testing.T) {
 			env := discordEnv(nil)
 			delete(env, name)

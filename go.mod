@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/disgoorg/disgo v0.20.0
+	github.com/disgoorg/omit v1.0.0
 	github.com/disgoorg/snowflake/v2 v2.0.3
 	go.yaml.in/yaml/v4 v4.0.0
 	modernc.org/sqlite v1.64.0
@@ -11,7 +12,6 @@ require (
 
 require (
 	github.com/disgoorg/json/v2 v2.0.0 // indirect
-	github.com/disgoorg/omit v1.0.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect

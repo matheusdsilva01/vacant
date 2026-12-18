@@ -24,8 +24,6 @@ import (
 
 const (
 	applicationID   = snowflake.ID(500)
-	maintainerRole  = snowflake.ID(900)
-	otherRole       = snowflake.ID(901)
 	interactionID   = snowflake.ID(7000)
 	interactionTok  = "interaction-token"
 	discordRootName = discord.CommandRoot
@@ -157,7 +155,7 @@ func (d *discordRecorder) replyText(t *testing.T) string {
 func commandMessages() app.Messages {
 	return app.Messages{
 		discord.MessageRootDescription: "Vacant administration",
-		discord.MessageRefused:         "Only maintainers can use this command.",
+		discord.MessageRefused:         "Only administrators can use this command.",
 		discord.MessageUnknown:         "Unknown command.",
 		discord.MessageFailed:          "The command failed.",
 		"command.setup.description":    "Create the forum tags",
@@ -186,7 +184,7 @@ func newCommandHarness(t *testing.T, messages app.Messages, handlers map[string]
 		}
 		commands = append(commands, discord.Command{Name: name, Handler: handler})
 	}
-	built, err := discord.NewCommands(applicationID, maintainerRole, messages, client, client, commands...)
+	built, err := discord.NewCommands(applicationID, messages, client, client, commands...)
 	if err != nil {
 		t.Fatalf("NewCommands: %v", err)
 	}
@@ -201,12 +199,12 @@ func (h *commandHarness) recordingHandler(name, key string) discord.Handler {
 	}
 }
 
-func callBy(subcommand string, roles ...snowflake.ID) discord.Call {
+func callBy(subcommand string, administrator bool) discord.Call {
 	return discord.Call{
 		InteractionID: interactionID,
 		Token:         interactionTok,
 		Subcommand:    subcommand,
-		MemberRoles:   roles,
+		Administrator: administrator,
 	}
 }
 
@@ -246,7 +244,7 @@ func TestCommandsAreRegisteredAtStartUnderTheRootCommand(t *testing.T) {
 func TestACommandIsRoutedByNameAndRepliesFromTheBundle(t *testing.T) {
 	h := newCommandHarness(t, commandMessages(), nil)
 
-	if err := h.commands.Handle(t.Context(), callBy("preview", maintainerRole)); err != nil {
+	if err := h.commands.Handle(t.Context(), callBy("preview", true)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
@@ -272,7 +270,7 @@ func TestAReplyFillsItsPlaceholdersFromTheBundleText(t *testing.T) {
 	}
 	h := newCommandHarness(t, messages, handlers)
 
-	if err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole)); err != nil {
+	if err := h.commands.Handle(t.Context(), callBy("setup", true)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
@@ -282,32 +280,50 @@ func TestAReplyFillsItsPlaceholdersFromTheBundleText(t *testing.T) {
 	}
 }
 
-func TestAMemberWithoutTheMaintainerRoleIsRefusedAndNothingRuns(t *testing.T) {
-	for name, roles := range map[string][]snowflake.ID{
-		"another role": {otherRole},
-		"no role":      nil,
-	} {
-		t.Run(name, func(t *testing.T) {
-			h := newCommandHarness(t, commandMessages(), nil)
+func TestAMemberWithoutTheAdministratorPermissionIsRefusedAndNothingRuns(t *testing.T) {
+	h := newCommandHarness(t, commandMessages(), nil)
 
-			if err := h.commands.Handle(t.Context(), callBy("setup", roles...)); err != nil {
-				t.Fatalf("Handle: %v", err)
-			}
+	if err := h.commands.Handle(t.Context(), callBy("setup", false)); err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
 
-			if len(h.ran) != 0 {
-				t.Fatalf("ran %v, want nothing", h.ran)
-			}
-			if got := h.recorder.replyText(t); got != "Only maintainers can use this command." {
-				t.Fatalf("reply = %q, want the refusal from the bundle", got)
-			}
-		})
+	if len(h.ran) != 0 {
+		t.Fatalf("ran %v, want nothing", h.ran)
+	}
+	if got := h.recorder.replyText(t); got != "Only administrators can use this command." {
+		t.Fatalf("reply = %q, want the refusal from the bundle", got)
+	}
+}
+
+func TestAnAdministratorRunsTheCommand(t *testing.T) {
+	h := newCommandHarness(t, commandMessages(), nil)
+
+	if err := h.commands.Handle(t.Context(), callBy("setup", true)); err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+
+	if !slices.Equal(h.ran, []string{"setup"}) {
+		t.Fatalf("ran %v, want setup", h.ran)
+	}
+}
+
+func TestTheRootCommandIsRegisteredForAdministratorsByDefault(t *testing.T) {
+	h := newCommandHarness(t, commandMessages(), nil)
+
+	if err := h.commands.Register(t.Context()); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+
+	root := h.recorder.registered()[0]
+	if root["default_member_permissions"] != "8" {
+		t.Fatalf("default_member_permissions = %v, want \"8\"", root["default_member_permissions"])
 	}
 }
 
 func TestAnUnknownSubcommandRepliesUnknown(t *testing.T) {
 	h := newCommandHarness(t, commandMessages(), nil)
 
-	if err := h.commands.Handle(t.Context(), callBy("nope", maintainerRole)); err != nil {
+	if err := h.commands.Handle(t.Context(), callBy("nope", true)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
@@ -326,7 +342,7 @@ func TestAFailingHandlerRepliesFailedAndReturnsTheError(t *testing.T) {
 	}
 	h := newCommandHarness(t, commandMessages(), handlers)
 
-	err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole))
+	err := h.commands.Handle(t.Context(), callBy("setup", true))
 
 	if !errors.Is(err, boom) {
 		t.Fatalf("error = %v, want the handler failure", err)
@@ -344,7 +360,7 @@ func TestAHandlerKeyMissingFromTheBundleRepliesFailed(t *testing.T) {
 	}
 	h := newCommandHarness(t, commandMessages(), handlers)
 
-	err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole))
+	err := h.commands.Handle(t.Context(), callBy("setup", true))
 
 	if !errors.Is(err, app.ErrMissingMessage) {
 		t.Fatalf("error = %v, want ErrMissingMessage", err)
@@ -366,7 +382,7 @@ func TestTheDeferredResponseIsSentBeforeTheHandlerFinishesAndTheResultReplacesIt
 	h := newCommandHarness(t, commandMessages(), handlers)
 	done := make(chan error, 1)
 
-	go func() { done <- h.commands.Handle(t.Context(), callBy("setup", maintainerRole)) }()
+	go func() { done <- h.commands.Handle(t.Context(), callBy("setup", true)) }()
 	<-started
 
 	callbacks := h.recorder.replies()
@@ -391,8 +407,8 @@ func TestTheDeferredResponseIsSentBeforeTheHandlerFinishesAndTheResultReplacesIt
 
 func TestARefusalAndAnUnknownCommandReplyAtOnceWithoutDeferring(t *testing.T) {
 	for name, call := range map[string]discord.Call{
-		"refusal": callBy("setup", otherRole),
-		"unknown": callBy("nope", maintainerRole),
+		"refusal": callBy("setup", false),
+		"unknown": callBy("nope", true),
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newCommandHarness(t, commandMessages(), nil)
@@ -419,7 +435,7 @@ func TestAFailedDeferralStopsTheCommandBeforeTheHandlerRuns(t *testing.T) {
 	h := newCommandHarness(t, commandMessages(), nil)
 	h.recorder.failCallbacks()
 
-	err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole))
+	err := h.commands.Handle(t.Context(), callBy("setup", true))
 
 	if err == nil {
 		t.Fatal("Handle succeeded, want the deferral failure")
@@ -433,7 +449,7 @@ func TestAFailingEditOfTheDeferredResponseIsReturned(t *testing.T) {
 	h := newCommandHarness(t, commandMessages(), nil)
 	h.recorder.failEdits()
 
-	if err := h.commands.Handle(t.Context(), callBy("setup", maintainerRole)); err == nil {
+	if err := h.commands.Handle(t.Context(), callBy("setup", true)); err == nil {
 		t.Fatal("Handle succeeded, want the edit failure")
 	}
 }
@@ -467,7 +483,7 @@ func TestNewCommandsRejectsAnInvalidSetup(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			built, err := discord.NewCommands(applicationID, maintainerRole, tc.messages, client, client, tc.commands...)
+			built, err := discord.NewCommands(applicationID, tc.messages, client, client, tc.commands...)
 			if err == nil {
 				t.Fatalf("NewCommands = %v, want an error", built)
 			}
@@ -484,10 +500,10 @@ func TestNewCommandsNeedsItsClients(t *testing.T) {
 		return discord.Reply{Key: "command.setup.done"}, nil
 	}
 	command := discord.Command{Name: "setup", Handler: handler}
-	if built, err := discord.NewCommands(applicationID, maintainerRole, commandMessages(), nil, client, command); err == nil {
+	if built, err := discord.NewCommands(applicationID, commandMessages(), nil, client, command); err == nil {
 		t.Fatalf("no registrar: NewCommands = %v, want an error", built)
 	}
-	if built, err := discord.NewCommands(applicationID, maintainerRole, commandMessages(), client, nil, command); err == nil {
+	if built, err := discord.NewCommands(applicationID, commandMessages(), client, nil, command); err == nil {
 		t.Fatalf("no responder: NewCommands = %v, want an error", built)
 	}
 }
@@ -535,7 +551,7 @@ func TestTheLocaleBundlesHoldTheFrameworkMessages(t *testing.T) {
 const interactionPayload = `{
   "id": "7000", "application_id": "500", "type": 2, "token": "interaction-token",
   "version": 1, "guild_id": "1", "channel_id": "2", "locale": "pt-BR",
-  "member": {"user": {"id": "42", "username": "dan", "discriminator": "0"}, "roles": ["900", "901"]},
+  "member": {"user": {"id": "42", "username": "dan", "discriminator": "0"}, "roles": ["900", "901"], "permissions": "8"},
   "data": {"id": "600", "name": "vacant", "type": 1,
            "options": [{"type": 1, "name": "setup", "options": []}]}
 }`
@@ -554,8 +570,50 @@ func TestACallIsReadFromAnInteractionEvent(t *testing.T) {
 	if call.InteractionID != interactionID || call.Token != interactionTok || call.Subcommand != "setup" {
 		t.Fatalf("call = %+v, want interaction %d, its token and setup", call, interactionID)
 	}
-	if !slices.Equal(call.MemberRoles, []snowflake.ID{maintainerRole, otherRole}) {
-		t.Fatalf("roles = %v, want the member roles", call.MemberRoles)
+	if !call.Administrator {
+		t.Fatal("Administrator = false, want true for a member with the Administrator bit")
+	}
+}
+
+func TestOnlyTheAdministratorBitMakesACallAdministrative(t *testing.T) {
+	cases := map[string]struct {
+		permissions string
+		want        bool
+	}{
+		"administrator bit alone":    {"8", true},
+		"all permissions (owner)":    {"2251799813685247", true},
+		"roles but no administrator": {"1024", false},
+		"no permission at all":       {"0", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			payload := strings.Replace(interactionPayload, `"permissions": "8"`, `"permissions": "`+tc.permissions+`"`, 1)
+			var event gateway.EventInteractionCreate
+			if err := json.Unmarshal([]byte(payload), &event); err != nil {
+				t.Fatalf("decode the event: %v", err)
+			}
+
+			call, ok := discord.CallFromEvent(event)
+
+			if !ok || call.Administrator != tc.want {
+				t.Fatalf("CallFromEvent = %+v, %v; want Administrator %v", call, ok, tc.want)
+			}
+		})
+	}
+}
+
+func TestACallWithNoMemberIsNotAdministrative(t *testing.T) {
+	payload := strings.Replace(interactionPayload, `"member"`, `"user"`, 1)
+	payload = strings.Replace(payload, `, "roles": ["900", "901"], "permissions": "8"`, "", 1)
+	var event gateway.EventInteractionCreate
+	if err := json.Unmarshal([]byte(payload), &event); err != nil {
+		t.Fatalf("decode the event: %v", err)
+	}
+
+	call, ok := discord.CallFromEvent(event)
+
+	if !ok || call.Administrator {
+		t.Fatalf("CallFromEvent = %+v, %v; want a call that is not administrative", call, ok)
 	}
 }
 
