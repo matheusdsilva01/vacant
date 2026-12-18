@@ -44,6 +44,74 @@ func TestEveryConfiguredLocaleLoadsABundleThatBuildsTheRendererAndTheTags(t *tes
 	}
 }
 
+const specEmojiPath = "../../../specs/004-publish-jobs/contracts/tag-emoji.yaml"
+
+func TestTheTagEmojiTableMatchesTheSpecTable(t *testing.T) {
+	emoji, err := locale.LoadTagEmoji()
+	if err != nil {
+		t.Fatalf("LoadTagEmoji: %v", err)
+	}
+
+	want := map[string]string{
+		"post.tag.area.backend":           "\U0001F529",
+		"post.tag.area.frontend":          "\U0001F3A8",
+		"post.tag.area.fullstack":         "\U0001F95E",
+		"post.tag.area.gamedev":           "\U0001F3AE",
+		"post.tag.area.mobile":            "\U0001F4F1",
+		"post.tag.area.devops":            "\U0001F680",
+		"post.tag.area.cloud":             "⛅",
+		"post.tag.area.infra-sre":         "\U0001F9F1",
+		"post.tag.area.security":          "\U0001F512",
+		"post.tag.area.qa":                "\U0001F41B",
+		"post.tag.area.low-level":         "\U0001F50C",
+		"post.tag.area.crypto-web3":       "\U0001F517",
+		"post.tag.area.architect":         "\U0001F4D0",
+		"post.tag.area.software-engineer": "\U0001F4BB",
+		"post.tag.work_model.remote":      "\U0001F3E0",
+		"post.tag.work_model.hybrid":      "\U0001F504",
+		"post.tag.work_model.onsite":      "\U0001F3E2",
+		"post.tag.contract.employee":      "\U0001F4BC",
+		"post.tag.contract.contractor":    "\U0001F91D",
+		"post.tag.contract.internship":    "\U0001F393",
+	}
+	for key, character := range want {
+		if got := emoji.Of(key); got != character {
+			t.Errorf("emoji of %s = %q, want %q", key, got, character)
+		}
+	}
+}
+
+func TestTheEmbeddedTagEmojiTableIsACopyOfTheSpecFile(t *testing.T) {
+	spec, err := os.ReadFile(filepath.Clean(specEmojiPath))
+	if err != nil {
+		t.Fatalf("read %s: %v", specEmojiPath, err)
+	}
+	embedded, err := os.ReadFile("tag-emoji.yaml")
+	if err != nil {
+		t.Fatalf("read the embedded copy: %v", err)
+	}
+	if !bytes.Equal(spec, embedded) {
+		t.Fatal("internal/adapters/locale/tag-emoji.yaml differs from " +
+			"specs/004-publish-jobs/contracts/tag-emoji.yaml: the spec file is the source, " +
+			"so copy the spec file over the embedded copy")
+	}
+}
+
+func TestLoadTextsReturnsTheBundleAndTheTagEmoji(t *testing.T) {
+	messages, emoji, err := locale.LoadTexts("en")
+	if err != nil {
+		t.Fatalf("LoadTexts: %v", err)
+	}
+
+	if messages["post.tag.area.backend"] != "Backend" || emoji.Of("post.tag.area.backend") != "\U0001F529" {
+		t.Fatalf("messages and emoji are not the English bundle and the table")
+	}
+	other, otherEmoji, err := locale.LoadTexts("fr")
+	if !errors.Is(err, locale.ErrUnknownLocale) || other != nil || otherEmoji.Of("post.tag.area.backend") != "" {
+		t.Fatalf("LoadTexts(fr) = %v, %v, %v; want ErrUnknownLocale", other, otherEmoji, err)
+	}
+}
+
 func TestAnUnknownLocaleIsRefused(t *testing.T) {
 	messages, err := locale.Load("fr")
 	if !errors.Is(err, locale.ErrUnknownLocale) {

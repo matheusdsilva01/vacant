@@ -281,18 +281,40 @@ func TestFakeRateLimiterStopsWhenTheContextIsDone(t *testing.T) {
 
 func TestFakeTagForumKeepsTheTagsItIsGivenAndAddsMore(t *testing.T) {
 	forum := testkit.NewFakeTagForum("a")
-	if err := forum.AddTags(t.Context(), []string{"b", "c"}); err != nil {
+	if err := forum.AddTags(t.Context(), []app.ForumTag{{Name: "b", Emoji: "x"}, {Name: "c"}}); err != nil {
 		t.Fatalf("AddTags: %v", err)
 	}
 	got, err := forum.Tags(t.Context())
 	if err != nil {
 		t.Fatalf("Tags: %v", err)
 	}
-	if want := []string{"a", "b", "c"}; !reflect.DeepEqual(got, want) {
+	want := []app.ForumTag{{Name: "a"}, {Name: "b", Emoji: "x", HasEmoji: true}, {Name: "c"}}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Tags = %v, want %v", got, want)
 	}
 	if forum.AddCalls() != 1 {
 		t.Fatalf("AddCalls = %d, want 1", forum.AddCalls())
+	}
+}
+
+func TestFakeTagForumSetsTheEmojiOnlyOfATagWithNone(t *testing.T) {
+	forum := testkit.NewFakeTagForumWith(
+		app.ForumTag{Name: "a"},
+		app.ForumTag{Name: "b", Emoji: "y", HasEmoji: true},
+	)
+	if err := forum.SetEmoji(t.Context(), []app.ForumTag{{Name: "a", Emoji: "x"}, {Name: "b", Emoji: "x"}}); err != nil {
+		t.Fatalf("SetEmoji: %v", err)
+	}
+	want := []app.ForumTag{{Name: "a", Emoji: "x", HasEmoji: true}, {Name: "b", Emoji: "y", HasEmoji: true}}
+	if got := forum.ForumTags(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("tags = %v, want %v", got, want)
+	}
+	if forum.EmojiCalls() != 1 {
+		t.Fatalf("EmojiCalls = %d, want 1", forum.EmojiCalls())
+	}
+	forum.FailEmojiWith(errBoom)
+	if err := forum.SetEmoji(t.Context(), nil); !errors.Is(err, errBoom) {
+		t.Fatalf("SetEmoji error = %v, want errBoom", err)
 	}
 }
 
@@ -317,7 +339,7 @@ func TestFakeTagForumFailsOnRequest(t *testing.T) {
 	if !errors.Is(err, errBoom) || names != nil {
 		t.Fatalf("Tags = %v, %v; want errBoom", names, err)
 	}
-	if err := forum.AddTags(t.Context(), []string{"a"}); !errors.Is(err, errBoom) {
+	if err := forum.AddTags(t.Context(), []app.ForumTag{{Name: "a"}}); !errors.Is(err, errBoom) {
 		t.Fatalf("AddTags error = %v, want errBoom", err)
 	}
 	if len(forum.TagNames()) != 0 || forum.AddCalls() != 0 {
