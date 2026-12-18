@@ -53,7 +53,9 @@ README lists the exact commands, and these steps apply:
 2. Enable the hooks once per clone, as the README says.
 3. Install the pinned tools with the installer from the README. It checks
    every download against `tools.lock`.
-4. Run the full pipeline in `pre-push` mode before you push.
+4. The `pre-push` hook runs the pipeline on every push, and a failing step
+   blocks the push. To run it without pushing, use
+   `.devsecops/runner.sh pre-push`.
 
 ## Workflow
 
@@ -102,6 +104,13 @@ Example: `feat(domain): add salary type`
   (`no-comments`, R-028). Open an issue instead of a TODO.
 - Layering rules are tests and AST rules (`docs/AST-RULES.md`). If you see
   the same review comment twice, open a "New AST rule" issue.
+- A pull request that adds or changes a migration under
+  `internal/adapters/storage/migrations/` also updates
+  `docs/DATA-MODEL.md` in the same pull request: the attributes, the keys,
+  the functional dependencies with their rules, the normal forms and the
+  list of rules that the database enforces, for every table that the
+  migration touches. A change to a migration with no change to the
+  document does not merge.
 
 ## New AST rules
 
