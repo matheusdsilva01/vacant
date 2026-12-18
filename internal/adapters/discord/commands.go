@@ -12,6 +12,7 @@ import (
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/gateway"
 	"github.com/disgoorg/disgo/rest"
+	"github.com/disgoorg/omit"
 	"github.com/disgoorg/snowflake/v2"
 
 	"vacant/internal/app"
@@ -32,7 +33,7 @@ type Call struct {
 	InteractionID snowflake.ID
 	Token         string
 	Subcommand    string
-	MemberRoles   []snowflake.ID
+	Administrator bool
 }
 
 type Reply struct {
@@ -48,17 +49,15 @@ type Command struct {
 }
 
 type Commands struct {
-	applicationID  snowflake.ID
-	maintainerRole snowflake.ID
-	messages       app.Messages
-	registrar      rest.Applications
-	responder      rest.Interactions
-	commands       []Command
+	applicationID snowflake.ID
+	messages      app.Messages
+	registrar     rest.Applications
+	responder     rest.Interactions
+	commands      []Command
 }
 
 func NewCommands(
 	applicationID snowflake.ID,
-	maintainerRole snowflake.ID,
 	messages app.Messages,
 	registrar rest.Applications,
 	responder rest.Interactions,
@@ -92,12 +91,11 @@ func NewCommands(
 		}
 	}
 	return &Commands{
-		applicationID:  applicationID,
-		maintainerRole: maintainerRole,
-		messages:       messages,
-		registrar:      registrar,
-		responder:      responder,
-		commands:       slices.Clone(commands),
+		applicationID: applicationID,
+		messages:      messages,
+		registrar:     registrar,
+		responder:     responder,
+		commands:      slices.Clone(commands),
 	}, nil
 }
 
@@ -111,10 +109,12 @@ func (c *Commands) Register(ctx context.Context) error {
 			Description: c.messages[descriptionKey(command.Name)],
 		}
 	}
+	administrators := discord.PermissionAdministrator
 	root := discord.SlashCommandCreate{
-		Name:        CommandRoot,
-		Description: c.messages[MessageRootDescription],
-		Options:     options,
+		Name:                     CommandRoot,
+		Description:              c.messages[MessageRootDescription],
+		Options:                  options,
+		DefaultMemberPermissions: omit.NewPtr(administrators),
 	}
 	created, err := c.registrar.SetGlobalCommands(c.applicationID, []discord.ApplicationCommandCreate{root}, rest.WithCtx(ctx))
 	if err != nil {
@@ -127,7 +127,7 @@ func (c *Commands) Register(ctx context.Context) error {
 }
 
 func (c *Commands) Handle(ctx context.Context, call Call) error {
-	if !slices.Contains(call.MemberRoles, c.maintainerRole) {
+	if !call.Administrator {
 		return c.reply(ctx, call, MessageRefused)
 	}
 	index := slices.IndexFunc(c.commands, func(command Command) bool { return command.Name == call.Subcommand })
@@ -223,7 +223,7 @@ func CallFromEvent(data gateway.EventData) (Call, bool) {
 		Subcommand:    *slash.SubCommandName,
 	}
 	if member := command.Member(); member != nil {
-		call.MemberRoles = slices.Clone(member.RoleIDs)
+		call.Administrator = member.Permissions.Has(discord.PermissionAdministrator)
 	}
 	return call, true
 }

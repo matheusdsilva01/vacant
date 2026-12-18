@@ -33,7 +33,7 @@ post.tag.contract.employee: Employee
 post.tag.contract.contractor: Contractor
 post.tag.contract.internship: Internship
 command.root.description: Administer Vacant
-command.refused: Only the maintainer role can use this command.
+command.refused: Only administrators can use this command.
 command.unknown: This command does not exist.
 command.failed: The command failed. Try again later.
 command.setup.description: Create the forum tags and check the bot permissions

@@ -77,7 +77,7 @@ func NewBot(cfg config.Config, messages app.Messages, log *slog.Logger, opts ...
 	}
 	setup := NewSetupCommand(app.NewSetupForum(inspector, app.NewSyncTags(tags, names)))
 	preview := NewPreviewCommand(app.NewPreviewPost(renderer))
-	commands, err := NewCommands(applicationID, snowflake.ID(cfg.MaintainerRoleID), messages, client, client, setup, preview)
+	commands, err := NewCommands(applicationID, messages, client, client, setup, preview)
 	if err != nil {
 		return nil, fmt.Errorf("commands: %w", err)
 	}

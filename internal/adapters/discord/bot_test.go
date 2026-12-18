@@ -98,11 +98,10 @@ func (s startedHandler) Handle(ctx context.Context, record slog.Record) error {
 
 func botConfig() config.Config {
 	return config.Config{
-		DiscordToken:     config.NewSecret(canary),
-		ForumChannelID:   1000,
-		MaintainerRoleID: uint64(maintainerRole),
-		ApplicationID:    uint64(applicationID),
-		MessageLocale:    "en",
+		DiscordToken:   config.NewSecret(canary),
+		ForumChannelID: 1000,
+		ApplicationID:  uint64(applicationID),
+		MessageLocale:  "en",
 	}
 }
 
